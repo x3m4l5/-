@@ -16,7 +16,7 @@ import {
   root,
 } from '@/utils/numerology'
 import { CHAR_STROKES } from '@/utils/char-strokes'
-import { unionCode81 } from '@/utils/numerology-data'
+import { combinedCodesFull, unionCode81 } from '@/utils/numerology-data'
 import { EDU_KNOWLEDGE } from '@/utils/edu-knowledge'
 
 type GridMode = 'grid' | 'birthday' | 'phone' | 'name' | 'education'
@@ -587,7 +587,7 @@ export default function Index() {
     if (!result) return null
     const { E, F, G } = result
     const efgCode = `${E}${F}${G}`
-    const basicInterpretation = unionCode81[efgCode] || '暂无解读'
+    const basicInterpretation = combinedCodesFull[efgCode] || unionCode81[efgCode] || '暂无解读'
     const eduInterpretation = EDU_KNOWLEDGE[efgCode] || '暂无教育方案解读'
 
     return (
