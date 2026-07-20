@@ -37,7 +37,7 @@ const generateTTProjectConfig = (outputRoot: string) => {
 // https://taro-docs.jd.com/docs/next/config#defineconfig-辅助函数
 export default defineConfig<'vite'>(async (merge, _env) => {
   const outputRootMap: Record<string, string> = {
-    weapp: '.',
+    weapp: 'dist',
     tt: 'dist-tt',
     h5: 'dist-web',
   };
