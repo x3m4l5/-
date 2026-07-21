@@ -5,6 +5,7 @@ import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
+import { saveHistory as saveHistoryToCloud } from '@/utils/cloud'
 import {
   calculateLifeCode,
   calculatePhoneNumber,
@@ -96,19 +97,21 @@ export default function Index() {
   useEffect(() => {
     const env = Taro.getEnv()
     const isMiniApp = env === Taro.ENV_TYPE.WEAPP || env === Taro.ENV_TYPE.TT
-    if (isMiniApp && gridMode === 'grid' && !showResult && !showIntroModal) {
+    // 仅在小程序环境下调用，H5端这些API不可用会报错
+    if (!isMiniApp) return
+    if (gridMode === 'grid' && !showResult && !showIntroModal) {
       try {
         Taro.enableAlertBeforeUnload?.({
           message: '确定要退出小程序吗？',
         })
-      } catch (_e) { /* ignore */ }
+      } catch (_e) { /* 静默失败 */ }
     } else {
       try {
         Taro.disableAlertBeforeUnload?.()
-      } catch (_e) { /* ignore */ }
+      } catch (_e) { /* 静默失败 */ }
     }
     return () => {
-      try { Taro.disableAlertBeforeUnload?.() } catch (_e) { /* ignore */ }
+      try { Taro.disableAlertBeforeUnload?.() } catch (_e) { /* 静默失败 */ }
     }
   }, [gridMode, showResult, showIntroModal])
 
@@ -135,6 +138,20 @@ export default function Index() {
     const newHistory = [item, ...history].slice(0, 50)
     setHistory(newHistory)
     try { Taro.setStorageSync(HISTORY_KEY, JSON.stringify(newHistory)) } catch (_e) { /* ignore */ }
+    // 同步保存到云数据库（静默失败，不影响本地功能）
+    const summaryParts: string[] = []
+    if (item.result?.codes) {
+      summaryParts.push(`联合码: ${item.result.codes.slice(0, 3).join('/')}`)
+    }
+    if (item.result?.lifeCode) {
+      summaryParts.push(`主性格: ${item.result.lifeCode}`)
+    }
+    saveHistoryToCloud({
+      feature_type: item.type as 'birthday' | 'phone' | 'name' | 'education',
+      input_data: item.input,
+      result_summary: summaryParts.join(' | ') || '已解读',
+      is_paid: false,
+    }).catch(() => {})
   }, [history])
 
   // 滚动处理
