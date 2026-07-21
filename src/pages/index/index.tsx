@@ -1,6 +1,6 @@
 import { useState, useRef, useCallback, useEffect } from 'react'
 import { View, Text, ScrollView } from '@tarojs/components'
-import Taro from '@tarojs/taro'
+import Taro, { useDidShow } from '@tarojs/taro'
 import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
@@ -65,6 +65,11 @@ export default function Index() {
   const [history, setHistory] = useState<HistoryItem[]>([])
   const [showHistory, setShowHistory] = useState(false)
 
+  // 功能介绍弹窗
+  const [showIntroModal, setShowIntroModal] = useState(false)
+  // 退出确认弹窗
+  const [showExitConfirm, setShowExitConfirm] = useState(false)
+
   // 回到顶部
   const scrollRef = useRef<any>(null)
   const [showScrollTop, setShowScrollTop] = useState(false)
@@ -81,6 +86,31 @@ export default function Index() {
       if (saved) setHistory(JSON.parse(saved))
     } catch (_e) { /* ignore */ }
   }, [])
+
+  // 每次打开小程序显示功能介绍弹窗
+  useDidShow(() => {
+    setShowIntroModal(true)
+  })
+
+  // 微信小程序端：使用 enableAlertBeforeUnload 拦截退出
+  useEffect(() => {
+    const env = Taro.getEnv()
+    const isMiniApp = env === Taro.ENV_TYPE.WEAPP || env === Taro.ENV_TYPE.TT
+    if (isMiniApp && gridMode === 'grid' && !showResult && !showIntroModal) {
+      try {
+        Taro.enableAlertBeforeUnload?.({
+          message: '确定要退出小程序吗？',
+        })
+      } catch (_e) { /* ignore */ }
+    } else {
+      try {
+        Taro.disableAlertBeforeUnload?.()
+      } catch (_e) { /* ignore */ }
+    }
+    return () => {
+      try { Taro.disableAlertBeforeUnload?.() } catch (_e) { /* ignore */ }
+    }
+  }, [gridMode, showResult, showIntroModal])
 
   // 进度条动画
   const startProgress = useCallback(() => {
@@ -926,25 +956,148 @@ export default function Index() {
   }
 
   return (
-    <ScrollView
-      className="h-full"
-      ref={scrollRef}
-      onScroll={handleScroll}
-      scrollY
-    >
-      <View className="min-h-screen bg-[#0f0b1a] p-4">
-        {showResult ? renderResult() : renderInput()}
+    <View className="h-full relative">
+      <ScrollView
+        className="h-full"
+        ref={scrollRef}
+        onScroll={handleScroll}
+        scrollY
+      >
+        <View className="min-h-screen bg-[#0f0b1a] p-4">
+          {showResult ? renderResult() : renderInput()}
 
-        {/* 回到顶部按钮 */}
-        {showScrollTop && showResult && (
+          {/* 回到顶部按钮 */}
+          {showScrollTop && showResult && (
+            <View
+              className="fixed bottom-20 right-4 w-12 h-12 rounded-full bg-[#f0d68a] flex items-center justify-center shadow-lg z-50"
+              onClick={scrollToTop}
+            >
+              <Text className="block text-[#1a1530] font-bold text-lg">↑</Text>
+            </View>
+          )}
+        </View>
+      </ScrollView>
+
+      {/* 功能介绍弹窗 */}
+      {showIntroModal && (
+        <View
+          className="fixed inset-0 flex items-center justify-center z-[999]"
+          style={{ backgroundColor: 'rgba(0,0,0,0.7)' }}
+        >
           <View
-            className="fixed bottom-20 right-4 w-12 h-12 rounded-full bg-[#f0d68a] flex items-center justify-center shadow-lg z-50"
-            onClick={scrollToTop}
+            className="bg-white rounded-2xl mx-6 w-full max-w-sm overflow-hidden"
+            style={{ maxHeight: '80vh' }}
           >
-            <Text className="block text-[#1a1530] font-bold text-lg">↑</Text>
+            {/* 弹窗头部 */}
+            <View className="bg-gradient-to-r from-[#7c3aed] to-[#a855f7] px-6 py-4">
+              <Text className="block text-white text-xl font-bold text-center">
+                数字性格密码
+              </Text>
+              <Text className="block text-white/80 text-sm text-center mt-1">
+                探索数字背后的性格奥秘
+              </Text>
+            </View>
+
+            {/* 弹窗内容 */}
+            <ScrollView scrollY className="px-6 py-4" style={{ maxHeight: '50vh' }}>
+              <Text className="block text-gray-700 text-sm leading-relaxed mb-4">
+                数字性格密码是一种古老的性格分析工具，通过出生数字、手机号、姓名等信息，解读你的性格特征、天赋潜能和人生密码。
+              </Text>
+
+              <View className="space-y-3">
+                <View className="flex items-start gap-3 bg-purple-50 rounded-xl p-3">
+                  <Text className="block text-2xl">🎂</Text>
+                  <View className="flex-1">
+                    <Text className="block text-sm font-bold text-gray-800">生日解读</Text>
+                    <Text className="block text-xs text-gray-600 mt-1">
+                      输入出生日期，解析主性格、七魄、12组联合码、十神关系、血亲链等完整命盘
+                    </Text>
+                  </View>
+                </View>
+
+                <View className="flex items-start gap-3 bg-blue-50 rounded-xl p-3">
+                  <Text className="block text-2xl">📱</Text>
+                  <View className="flex-1">
+                    <Text className="block text-sm font-bold text-gray-800">手机号后四位解读</Text>
+                    <Text className="block text-xs text-gray-600 mt-1">
+                      输入手机号后四位，逆序映射为ABCD，解读隐藏的性格密码和运势暗示
+                    </Text>
+                  </View>
+                </View>
+
+                <View className="flex items-start gap-3 bg-green-50 rounded-xl p-3">
+                  <Text className="block text-2xl">✍️</Text>
+                  <View className="flex-1">
+                    <Text className="block text-sm font-bold text-gray-800">姓名解读</Text>
+                    <Text className="block text-xs text-gray-600 mt-1">
+                      输入姓名，通过部首拆字法分析名字蕴含的性格特质和人生能量
+                    </Text>
+                  </View>
+                </View>
+
+                <View className="flex items-start gap-3 bg-orange-50 rounded-xl p-3">
+                  <Text className="block text-2xl">🎓</Text>
+                  <View className="flex-1">
+                    <Text className="block text-sm font-bold text-gray-800">孩子教育方案</Text>
+                    <Text className="block text-xs text-gray-600 mt-1">
+                      输入孩子出生日期，生成个性化教育规划，帮助家长因材施教
+                    </Text>
+                  </View>
+                </View>
+              </View>
+            </ScrollView>
+
+            {/* 关闭按钮 */}
+            <View className="px-6 pb-6 pt-2">
+              <Button
+                className="w-full bg-gradient-to-r from-[#7c3aed] to-[#a855f7] text-white font-bold py-3 rounded-xl text-base"
+                onClick={() => setShowIntroModal(false)}
+              >
+                我知道了
+              </Button>
+            </View>
           </View>
-        )}
-      </View>
-    </ScrollView>
+        </View>
+      )}
+
+      {/* 退出确认弹窗 */}
+      {showExitConfirm && (
+        <View
+          className="fixed inset-0 flex items-center justify-center z-[999]"
+          style={{ backgroundColor: 'rgba(0,0,0,0.6)' }}
+        >
+          <View className="bg-white rounded-2xl mx-8 w-full max-w-xs p-6">
+            <Text className="block text-lg font-bold text-gray-800 text-center mb-2">
+              确定要退出吗？
+            </Text>
+            <Text className="block text-sm text-gray-500 text-center mb-6">
+              退出后需要重新打开小程序
+            </Text>
+            <View className="flex gap-3">
+              <Button
+                variant="outline"
+                className="flex-1 border-gray-300 text-gray-700 py-3 rounded-xl"
+                onClick={() => setShowExitConfirm(false)}
+              >
+                手滑了
+              </Button>
+              <Button
+                className="flex-1 bg-red-500 text-white py-3 rounded-xl"
+                onClick={() => {
+                  setShowExitConfirm(false)
+                  const env = Taro.getEnv()
+                  const isMiniApp = env === Taro.ENV_TYPE.WEAPP || env === Taro.ENV_TYPE.TT
+                  if (isMiniApp) {
+                    Taro.exitMiniProgram?.()
+                  }
+                }}
+              >
+                退出
+              </Button>
+            </View>
+          </View>
+        </View>
+      )}
+    </View>
   )
 }
