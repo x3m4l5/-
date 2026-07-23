@@ -1,6 +1,8 @@
 export default defineAppConfig({
   pages: [
-    'pages/index/index'
+    'pages/index/index',
+    'pages/history/index',
+    'pages/history-detail/index'
   ],
   window: {
     backgroundTextStyle: 'dark',

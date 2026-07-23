@@ -5,7 +5,7 @@ import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
-import { saveHistory as saveHistoryToCloud } from '@/utils/cloud'
+import { saveRecord } from '@/utils/history'
 import {
   calculateLifeCode,
   calculatePhoneNumber,
@@ -22,16 +22,6 @@ import { EDU_KNOWLEDGE } from '@/utils/edu-knowledge'
 
 type GridMode = 'grid' | 'birthday' | 'phone' | 'name' | 'education'
 type InputType = 'birthday' | 'phone' | 'name' | 'education'
-
-interface HistoryItem {
-  type: InputType
-  input: string
-  gender: string
-  timestamp: number
-  result: any
-}
-
-const HISTORY_KEY = 'numerology_history_v2'
 
 export default function Index() {
   // 生日输入
@@ -62,10 +52,6 @@ export default function Index() {
   // 宫格导航
   const [gridMode, setGridMode] = useState<GridMode>('grid')
 
-  // 历史
-  const [history, setHistory] = useState<HistoryItem[]>([])
-  const [showHistory, setShowHistory] = useState(false)
-
   // 功能介绍弹窗
   const [showIntroModal, setShowIntroModal] = useState(false)
   // 退出确认弹窗
@@ -81,13 +67,6 @@ export default function Index() {
   const progressTimerRef = useRef<any>(null)
 
   // 加载历史
-  useEffect(() => {
-    try {
-      const saved = Taro.getStorageSync(HISTORY_KEY)
-      if (saved) setHistory(JSON.parse(saved))
-    } catch (_e) { /* ignore */ }
-  }, [])
-
   // 每次打开小程序显示功能介绍弹窗
   useDidShow(() => {
     setShowIntroModal(true)
@@ -133,26 +112,25 @@ export default function Index() {
     setTimeout(() => { setIsCalculating(false); setProgress(0) }, 300)
   }, [])
 
-  // 保存历史
-  const saveHistory = useCallback((item: HistoryItem) => {
-    const newHistory = [item, ...history].slice(0, 50)
-    setHistory(newHistory)
-    try { Taro.setStorageSync(HISTORY_KEY, JSON.stringify(newHistory)) } catch (_e) { /* ignore */ }
-    // 同步保存到云数据库（静默失败，不影响本地功能）
+  // 保存历史（仅本地存储）
+  const saveHistory = useCallback((type: string, input: string, result: any) => {
     const summaryParts: string[] = []
-    if (item.result?.codes) {
-      summaryParts.push(`联合码: ${item.result.codes.slice(0, 3).join('/')}`)
+    if (result?.codes) {
+      summaryParts.push(`联合码: ${result.codes.slice(0, 3).join('/')}`)
     }
-    if (item.result?.lifeCode) {
-      summaryParts.push(`主性格: ${item.result.lifeCode}`)
+    if (result?.lifeCode) {
+      summaryParts.push(`主性格: ${result.lifeCode}`)
     }
-    saveHistoryToCloud({
-      feature_type: item.type as 'birthday' | 'phone' | 'name' | 'education',
-      input_data: item.input,
+    if (result?.masterNum) {
+      summaryParts.push(`主性格: ${result.masterNum}`)
+    }
+    saveRecord({
+      feature_type: type as 'birthday' | 'phone' | 'name' | 'education',
+      input_data: input,
       result_summary: summaryParts.join(' | ') || '已解读',
-      is_paid: false,
-    }).catch(() => {})
-  }, [history])
+      result: result,
+    })
+  }, [])
 
   // 滚动处理
   const handleScroll = useCallback((e: any) => {
@@ -177,7 +155,7 @@ export default function Index() {
       setInputType('birthday')
       setShowResult(true)
       finishProgress()
-      saveHistory({ type: 'birthday', input: `${y}年${m}月${d}日`, gender, timestamp: Date.now(), result: r })
+      saveHistory('birthday', `${y}年${m}月${d}日`, r)
     }, 800)
   }, [year, month, day, gender, startProgress, finishProgress, saveHistory])
 
@@ -193,7 +171,7 @@ export default function Index() {
       setInputType('phone')
       setShowResult(true)
       finishProgress()
-      saveHistory({ type: 'phone', input: phoneDigit, gender: phoneGender, timestamp: Date.now(), result: r })
+      saveHistory('phone', phoneDigit, r)
     }, 800)
   }, [phoneDigit, phoneGender, startProgress, finishProgress, saveHistory])
 
@@ -213,7 +191,7 @@ export default function Index() {
       setInputType('name')
       setShowResult(true)
       finishProgress()
-      saveHistory({ type: 'name', input: trimmed, gender: nameGender, timestamp: Date.now(), result: r })
+      saveHistory('name', trimmed, r)
     }, 800)
   }, [nameInput, nameGender, startProgress, finishProgress, saveHistory])
 
@@ -231,17 +209,9 @@ export default function Index() {
       setInputType('education')
       setShowResult(true)
       finishProgress()
-      saveHistory({ type: 'education', input: `${y}年${m}月${d}日`, gender: eduGender, timestamp: Date.now(), result: r })
+      saveHistory('education', `${y}年${m}月${d}日`, r)
     }, 800)
   }, [eduYear, eduMonth, eduDay, eduGender, startProgress, finishProgress, saveHistory])
-
-  // 查看历史
-  const viewHistory = useCallback((item: HistoryItem) => {
-    setResult(item.result)
-    setInputType(item.type)
-    setShowResult(true)
-    setShowHistory(false)
-  }, [])
 
   // 返回输入
   const goBack = useCallback(() => {
@@ -297,50 +267,14 @@ export default function Index() {
         </View>
 
         {/* 历史记录入口 */}
-        {history.length > 0 && (
-          <View className="mt-8">
-            <View
-              className="flex items-center justify-center py-3 bg-[#1a1530] rounded-xl border border-[#2a2545] active:opacity-80"
-              onClick={() => setShowHistory(!showHistory)}
-            >
-              <Text className="block text-sm text-[#a09cb0]">📋 历史记录 ({history.length})</Text>
-            </View>
-            {showHistory && (
-              <View className="mt-3 bg-[#1a1530] rounded-xl border border-[#2a2545] p-3 max-h-80 overflow-y-auto">
-                {history.map((item, idx) => (
-                  <View
-                    key={idx}
-                    className="flex items-center justify-between py-3 border-b border-[#2a2545] last:border-b-0 active:opacity-80"
-                    onClick={() => viewHistory(item)}
-                  >
-                    <View className="flex-1">
-                      <Text className="block text-sm text-[#f0d68a]">
-                        {item.type === 'birthday' ? '🎂' : item.type === 'phone' ? '📱' : item.type === 'name' ? '✍️' : '🎓'}
-                        {' '}{item.input} ({item.gender})
-                      </Text>
-                      <Text className="block text-xs text-[#a09cb0] mt-1">
-                        {new Date(item.timestamp).toLocaleString()}
-                      </Text>
-                    </View>
-                  </View>
-                ))}
-                <View className="mt-3 flex justify-end">
-                  <Text
-                    className="text-xs text-red-400 active:opacity-80"
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      setHistory([])
-                      setShowHistory(false)
-                      try { Taro.removeStorageSync(HISTORY_KEY) } catch (_err) { /* ignore */ }
-                    }}
-                  >
-                    清空历史
-                  </Text>
-                </View>
-              </View>
-            )}
+        <View className="mt-8">
+          <View
+            className="flex items-center justify-center py-3 bg-[#1a1530] rounded-xl border border-[#2a2545] active:opacity-80"
+            onClick={() => Taro.navigateTo({ url: '/pages/history/index' })}
+          >
+            <Text className="block text-sm text-[#a09cb0]">📋 历史记录</Text>
           </View>
-        )}
+        </View>
       </View>
     )
   }

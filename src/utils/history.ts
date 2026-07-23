@@ -1,0 +1,119 @@
+import Taro from '@tarojs/taro'
+
+export type FeatureType = 'birthday' | 'phone' | 'name' | 'education'
+
+export interface HistoryRecord {
+  id: string
+  timestamp: number
+  timeStr: string
+  feature_type: FeatureType
+  input_data: string
+  result_summary: string
+  result: any
+}
+
+const HISTORY_KEY = 'numerology_history_v3'
+const MAX_RECORDS = 100
+
+function generateId(): string {
+  return `${Date.now()}_${Math.random().toString(36).substring(2, 8)}`
+}
+
+function formatTime(ts: number): string {
+  const d = new Date(ts)
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`
+}
+
+export function getFeatureLabel(type: FeatureType): string {
+  const map: Record<FeatureType, string> = {
+    birthday: '生日解读',
+    phone: '手机号后四位',
+    name: '姓名解读',
+    education: '孩子教育方案',
+  }
+  return map[type] || type
+}
+
+export function getFeatureColor(type: FeatureType): string {
+  const map: Record<FeatureType, string> = {
+    birthday: '#8b5cf6',
+    phone: '#06b6d4',
+    name: '#f59e0b',
+    education: '#10b981',
+  }
+  return map[type] || '#6b7280'
+}
+
+export function getAllRecords(): HistoryRecord[] {
+  try {
+    const raw = Taro.getStorageSync(HISTORY_KEY)
+    if (!raw) return []
+    return JSON.parse(raw) as HistoryRecord[]
+  } catch (_e) {
+    return []
+  }
+}
+
+export function saveRecord(params: {
+  feature_type: FeatureType
+  input_data: string
+  result_summary: string
+  result: any
+}): HistoryRecord | null {
+  try {
+    const records = getAllRecords()
+    const now = Date.now()
+    const record: HistoryRecord = {
+      id: generateId(),
+      timestamp: now,
+      timeStr: formatTime(now),
+      feature_type: params.feature_type,
+      input_data: params.input_data,
+      result_summary: params.result_summary,
+      result: params.result,
+    }
+    const newRecords = [record, ...records].slice(0, MAX_RECORDS)
+    Taro.setStorageSync(HISTORY_KEY, JSON.stringify(newRecords))
+    return record
+  } catch (_e) {
+    return null
+  }
+}
+
+export function deleteRecord(id: string): boolean {
+  try {
+    const records = getAllRecords()
+    const newRecords = records.filter((r) => r.id !== id)
+    Taro.setStorageSync(HISTORY_KEY, JSON.stringify(newRecords))
+    return true
+  } catch (_e) {
+    return false
+  }
+}
+
+export function deleteRecords(ids: string[]): boolean {
+  try {
+    const records = getAllRecords()
+    const idSet = new Set(ids)
+    const newRecords = records.filter((r) => !idSet.has(r.id))
+    Taro.setStorageSync(HISTORY_KEY, JSON.stringify(newRecords))
+    return true
+  } catch (_e) {
+    return false
+  }
+}
+
+export function clearAllRecords(): boolean {
+  try {
+    Taro.setStorageSync(HISTORY_KEY, JSON.stringify([]))
+    return true
+  } catch (_e) {
+    return false
+  }
+}
+
+export function getRecordById(id: string): HistoryRecord | null {
+  const records = getAllRecords()
+  return records.find((r) => r.id === id) || null
+}
