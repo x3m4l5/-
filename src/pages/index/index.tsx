@@ -27,7 +27,7 @@ type InputType = 'birthday' | 'phone' | 'name' | 'education'
 
 const GRID_ITEMS = [
   { mode: 'birthday' as GridMode, emoji: '📅', label: '生日数理盘', desc: '输入阳历生日\n解读性格底色', color: '#FF8C6B' },
-  { mode: 'phone' as GridMode, emoji: '📱', label: '手机号后四位', desc: '手机号里的\n数字能量', color: '#5B9BD5' },
+  { mode: 'phone' as GridMode, emoji: '📱', label: '手机号后四位', desc: '手机号里的\n隐藏特质', color: '#5B9BD5' },
   { mode: 'name' as GridMode, emoji: '✏️', label: '姓名解读', desc: '姓名背后的\n隐藏信息', color: '#9B7ED8' },
   { mode: 'education' as GridMode, emoji: '📚', label: '孩子教育方案', desc: '因材施教\n发现孩子天赋', color: '#6BC78F' },
 ]
@@ -305,7 +305,7 @@ export default function Index() {
             {/* Slogan区域 */}
             <View className='pt-5 pb-6'>
               <Text className='block text-xl font-bold text-[#1A1A1A] text-center leading-snug'>
-                数字是剧本，选择是改写。
+                以文载道，以影观心
               </Text>
               <Text className='block text-sm text-[#999999] text-center mt-2'>
                 输入你的信息，解锁专属数理盘解读
@@ -1007,20 +1007,20 @@ export default function Index() {
                 文影数理盘
               </Text>
               <Text className='block text-xs text-[#999999] text-center mb-4'>
-                数字是剧本，选择是改写。
+                以文载道，以影观心
               </Text>
 
               <ScrollView scrollY style={{ maxHeight: '50vh' }}>
                 <Text className='block text-sm text-[#666666] leading-relaxed mb-4'>
-                  文影数理盘是一种基于数字命理学的性格分析工具，通过出生数字、手机号、姓名等信息，解读你的性格特征、天赋潜能和人生密码。
+                  文影数理盘是一种性格分析工具，通过出生数字、手机号、姓名等信息，解读你的性格特征与天赋潜能。
                 </Text>
 
                 <View className='mb-3'>
                   {[
-                    { emoji: '📅', name: '生日数理盘', desc: '输入出生日期，解析主性格、七魄、12组联合码、十神关系、血亲链等完整命盘', bg: '#FFF0EC' },
-                    { emoji: '📱', name: '手机号后四位', desc: '输入手机号后四位，逆序映射为ABCD，解读隐藏的性格密码和运势暗示', bg: '#EDF4FC' },
-                    { emoji: '✏️', name: '姓名解读', desc: '输入姓名，通过部首拆字法分析名字蕴含的性格特质和人生能量', bg: '#F3EEFA' },
-                    { emoji: '📚', name: '孩子教育方案', desc: '输入孩子出生日期，生成个性化教育规划，帮助家长因材施教', bg: '#E8F5EE' },
+                    { emoji: '📅', name: '生日数理盘', desc: '输入出生日期，解析性格特征与天赋潜能', bg: '#FFF0EC' },
+                    { emoji: '📱', name: '手机号后四位', desc: '输入手机号后四位，解读隐藏的性格特质', bg: '#EDF4FC' },
+                    { emoji: '✏️', name: '姓名解读', desc: '输入姓名，分析名字蕴含的性格特质和人生能量', bg: '#F3EEFA' },
+                    { emoji: '📚', name: '孩子教育方案', desc: '输入孩子出生日期，生成个性化教育规划', bg: '#E8F5EE' },
                   ].map((item) => (
                     <View key={item.name} className='flex items-start gap-3 rounded-2xl p-3 mb-2' style={{ backgroundColor: item.bg }}>
                       <Text className='block text-2xl'>{item.emoji}</Text>
