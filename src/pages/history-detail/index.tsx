@@ -4,6 +4,8 @@ import Taro, { useRouter } from '@tarojs/taro'
 import { Card, CardContent } from '@/components/ui/card'
 import { Calendar, Phone, User, GraduationCap } from 'lucide-react-taro'
 import type { HistoryRecord } from '@/utils/history'
+import { getGrowthKnowledge } from '@/utils/edu-knowledge'
+import { combinedCodesFull, unionCode81 } from '@/utils/numerology-data'
 
 const FEATURE_ICONS: Record<string, any> = {
   birthday: Calendar,
@@ -276,6 +278,10 @@ export default function HistoryDetailPage() {
 
   const renderEducationDetail = () => {
     const r = record.result
+    const efgCode = r.efgCode || `${r.E}${r.F}${r.G}`
+    const basicInterpretation = r.basicInterpretation || combinedCodesFull[efgCode] || unionCode81[efgCode] || ''
+    const growthData = getGrowthKnowledge(efgCode)
+
     return (
       <View className='space-y-4'>
         <Card>
@@ -283,7 +289,7 @@ export default function HistoryDetailPage() {
             <Text className='block text-lg font-bold text-[#8B7355] mb-2'>EFG联合码</Text>
             <View className='flex items-center gap-3 mb-4'>
               <View className='w-16 h-16 rounded-full bg-[#8B7355] flex items-center justify-center'>
-                <Text className='text-white text-xl font-bold'>{r.efgCode}</Text>
+                <Text className='text-white text-xl font-bold'>{efgCode}</Text>
               </View>
               <View>
                 <Text className='block text-sm text-gray-600'>E={r.E} F={r.F} G={r.G}</Text>
@@ -292,24 +298,63 @@ export default function HistoryDetailPage() {
           </CardContent>
         </Card>
 
-        {r.basicInterpretation && (
+        {basicInterpretation ? (
           <Card>
             <CardContent className='p-4'>
               <Text className='block text-lg font-bold text-[#8B7355] mb-2'>基本特征</Text>
               <Text className='block text-sm text-gray-700 leading-relaxed'>
-                {r.basicInterpretation}
+                {basicInterpretation}
               </Text>
             </CardContent>
           </Card>
-        )}
+        ) : null}
 
-        {r.educationPlan && (
+        {growthData ? (
+          <>
+            <Card>
+              <CardContent className='p-4'>
+                <Text className='block text-lg font-bold text-[#8B7355] mb-2'>性格特质</Text>
+                <Text className='block text-sm text-gray-700 leading-relaxed'>{growthData.personality}</Text>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardContent className='p-4'>
+                <Text className='block text-lg font-bold text-[#8B7355] mb-2'>天赋优势</Text>
+                <Text className='block text-sm text-gray-700 leading-relaxed'>{growthData.talents}</Text>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardContent className='p-4'>
+                <Text className='block text-lg font-bold text-[#8B7355] mb-2'>成长短板</Text>
+                <Text className='block text-sm text-gray-700 leading-relaxed'>{growthData.weaknesses}</Text>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardContent className='p-4'>
+                <Text className='block text-lg font-bold text-[#8B7355] mb-2'>科学教育建议</Text>
+                <View>
+                  {growthData.suggestions.split('\n').map((line, i) => (
+                    line.trim() ? <Text key={i} className='block text-sm text-gray-700 leading-relaxed mb-1'>{line.trim()}</Text> : null
+                  ))}
+                </View>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardContent className='p-4'>
+                <Text className='block text-lg font-bold text-[#8B7355] mb-2'>优势培养方向</Text>
+                <Text className='block text-sm text-gray-700 leading-relaxed'>{growthData.directions}</Text>
+              </CardContent>
+            </Card>
+          </>
+        ) : (
           <Card>
             <CardContent className='p-4'>
               <Text className='block text-lg font-bold text-[#8B7355] mb-2'>成长方案解读</Text>
-              <Text className='block text-sm text-gray-700 leading-relaxed'>
-                {r.educationPlan}
-              </Text>
+              <Text className='block text-sm text-gray-700 leading-relaxed'>暂无成长方案解读</Text>
             </CardContent>
           </Card>
         )}
