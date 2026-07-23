@@ -348,7 +348,7 @@ export default function Index() {
             {/* 底部提示 */}
             <View className='mt-8'>
               <Text className='block text-center text-[#BBBBBBB]' style={{ fontSize: '12px' }}>
-                首次解读免费 · 历史记录保存在本地
+                历史记录保存在本地
               </Text>
             </View>
           </View>
