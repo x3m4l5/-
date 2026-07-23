@@ -29,7 +29,7 @@ const GRID_ITEMS = [
   { mode: 'birthday' as GridMode, emoji: '📅', label: '生日数理盘', desc: '输入阳历生日\n解读性格底色', color: '#FF8C6B' },
   { mode: 'phone' as GridMode, emoji: '📱', label: '手机号后四位', desc: '手机号里的\n隐藏特质', color: '#5B9BD5' },
   { mode: 'name' as GridMode, emoji: '✏️', label: '姓名解读', desc: '姓名背后的\n隐藏信息', color: '#9B7ED8' },
-  { mode: 'education' as GridMode, emoji: '📚', label: '孩子教育方案', desc: '因材施教\n发现孩子天赋', color: '#6BC78F' },
+  { mode: 'education' as GridMode, emoji: '📚', label: '文影生辰专属成长方案', desc: '因材施教\n发现孩子天赋', color: '#6BC78F' },
 ]
 
 export default function Index() {
@@ -537,7 +537,7 @@ export default function Index() {
 
   // 教育方案输入区
   function renderEducationInput() {
-    return renderInputPage('孩子教育方案', (
+    return renderInputPage('文影生辰专属成长方案', (
       <View>
         <Text className='block text-sm text-[#666666] mb-2'>孩子出生年份</Text>
         {renderInputWrapper(
@@ -605,11 +605,11 @@ export default function Index() {
     const { E, F, G } = result
     const efgCode = `${E}${F}${G}`
     const basicInterpretation = combinedCodesFull[efgCode] || unionCode81[efgCode] || '暂无解读'
-    const eduInterpretation = EDU_KNOWLEDGE[efgCode] || '暂无教育方案解读'
+    const eduInterpretation = EDU_KNOWLEDGE[efgCode] || '暂无成长方案解读'
 
     return (
       <View style={{ backgroundColor: '#F8F6F0' }}>
-        {renderNavBar('孩子教育方案', true)}
+        {renderNavBar('文影生辰专属成长方案', true)}
         <ScrollView scrollY ref={scrollRef} onScroll={handleScroll} style={{ height: 'calc(100vh - 44px)' }}>
           <View className='px-5 py-5'>
             {renderResultCard('主性格联合码 EFG', (
@@ -629,7 +629,7 @@ export default function Index() {
               <Text className='block text-sm text-[#666666] leading-relaxed'>{basicInterpretation}</Text>
             ))}
 
-            {renderResultCard('教育规划解读', (
+            {renderResultCard('成长方案解读', (
               <Text className='block text-sm text-[#666666] leading-relaxed'>{eduInterpretation}</Text>
             ))}
 
@@ -1020,7 +1020,7 @@ export default function Index() {
                     { emoji: '📅', name: '生日数理盘', desc: '输入出生日期，解析性格特征与天赋潜能', bg: '#FFF0EC' },
                     { emoji: '📱', name: '手机号后四位', desc: '输入手机号后四位，解读隐藏的性格特质', bg: '#EDF4FC' },
                     { emoji: '✏️', name: '姓名解读', desc: '输入姓名，分析名字蕴含的性格特质和人生能量', bg: '#F3EEFA' },
-                    { emoji: '📚', name: '孩子教育方案', desc: '输入孩子出生日期，生成个性化教育规划', bg: '#E8F5EE' },
+                    { emoji: '📚', name: '文影生辰专属成长方案', desc: '输入孩子出生日期，生成个性化成长方案', bg: '#E8F5EE' },
                   ].map((item) => (
                     <View key={item.name} className='flex items-start gap-3 rounded-2xl p-3 mb-2' style={{ backgroundColor: item.bg }}>
                       <Text className='block text-2xl'>{item.emoji}</Text>

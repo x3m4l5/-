@@ -16,7 +16,7 @@ const FEATURE_NAMES: Record<string, string> = {
   birthday: '生日解读',
   phone: '手机号后四位解读',
   name: '姓名解读',
-  education: '孩子教育方案',
+  education: '文影生辰专属成长方案',
 }
 
 export default function HistoryDetailPage() {
@@ -306,7 +306,7 @@ export default function HistoryDetailPage() {
         {r.educationPlan && (
           <Card>
             <CardContent className='p-4'>
-              <Text className='block text-lg font-bold text-[#8B7355] mb-2'>教育规划解读</Text>
+              <Text className='block text-lg font-bold text-[#8B7355] mb-2'>成长方案解读</Text>
               <Text className='block text-sm text-gray-700 leading-relaxed'>
                 {r.educationPlan}
               </Text>
