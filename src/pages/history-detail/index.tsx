@@ -61,9 +61,9 @@ export default function HistoryDetailPage() {
         {/* 主性格 */}
         <Card>
           <CardContent className='p-4'>
-            <Text className='block text-lg font-bold text-[#7c3aed] mb-2'>主性格（日干 A）</Text>
+            <Text className='block text-lg font-bold text-[#8B7355] mb-2'>主性格（日干 A）</Text>
             <View className='flex items-center gap-3 mb-2'>
-              <View className='w-12 h-12 rounded-full bg-[#7c3aed] flex items-center justify-center'>
+              <View className='w-12 h-12 rounded-full bg-[#8B7355] flex items-center justify-center'>
                 <Text className='text-white text-xl font-bold'>{r.masterNum}</Text>
               </View>
               <Text className='text-sm text-gray-600'>{r.masterTag || ''}</Text>
@@ -79,7 +79,7 @@ export default function HistoryDetailPage() {
         {/* 七魄 */}
         <Card>
           <CardContent className='p-4'>
-            <Text className='block text-lg font-bold text-[#7c3aed] mb-2'>七魄</Text>
+            <Text className='block text-lg font-bold text-[#8B7355] mb-2'>七魄</Text>
             <View className='flex flex-wrap gap-2'>
               {(r.sevenPowers || []).map((n: number, i: number) => (
                 <View key={i} className='w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center'>
@@ -93,7 +93,7 @@ export default function HistoryDetailPage() {
         {/* 缺数 */}
         <Card>
           <CardContent className='p-4'>
-            <Text className='block text-lg font-bold text-[#7c3aed] mb-2'>缺数</Text>
+            <Text className='block text-lg font-bold text-[#8B7355] mb-2'>缺数</Text>
             <View className='flex flex-wrap gap-2'>
               {r.missingNums?.length > 0 ? (
                 r.missingNums.map((n: number) => (
@@ -117,7 +117,7 @@ export default function HistoryDetailPage() {
         {r.unionCodes?.length > 0 && (
           <Card>
             <CardContent className='p-4'>
-              <Text className='block text-lg font-bold text-[#7c3aed] mb-3'>12组联合码</Text>
+              <Text className='block text-lg font-bold text-[#8B7355] mb-3'>12组联合码</Text>
               <View className='space-y-3'>
                 {r.unionCodes.map((code: string, idx: number) => (
                   <View key={idx} className='bg-gray-50 rounded-lg p-3'>
@@ -140,14 +140,14 @@ export default function HistoryDetailPage() {
         {r.bloodRelations?.length > 0 && (
           <Card>
             <CardContent className='p-4'>
-              <Text className='block text-lg font-bold text-[#7c3aed] mb-3'>血亲关系</Text>
+              <Text className='block text-lg font-bold text-[#8B7355] mb-3'>血亲关系</Text>
               <View className='space-y-2'>
                 {r.bloodRelations.map((rel: any, idx: number) => (
                   <View key={idx} className='flex items-center gap-2 bg-gray-50 rounded-lg p-2'>
                     <Text className='text-sm font-medium text-gray-700 min-w-16'>{rel.title}</Text>
                     <Text className='text-sm text-gray-600'>{rel.numbers?.join(', ')}</Text>
                     {rel.shiShen && (
-                      <Text className='text-xs text-[#7c3aed] ml-auto'>{rel.shiShen}</Text>
+                      <Text className='text-xs text-[#8B7355] ml-auto'>{rel.shiShen}</Text>
                     )}
                   </View>
                 ))}
@@ -160,13 +160,13 @@ export default function HistoryDetailPage() {
         {r.tenGodsAnalysis?.length > 0 && (
           <Card>
             <CardContent className='p-4'>
-              <Text className='block text-lg font-bold text-[#7c3aed] mb-3'>十神六亲关系</Text>
+              <Text className='block text-lg font-bold text-[#8B7355] mb-3'>十神六亲关系</Text>
               <View className='space-y-2'>
                 {r.tenGodsAnalysis.map((item: any, idx: number) => (
                   <View key={idx} className='bg-gray-50 rounded-lg p-3'>
                     <View className='flex items-center gap-2 mb-1'>
                       <Text className='text-sm font-medium text-gray-800'>{item.position}</Text>
-                      <Text className='text-xs text-[#7c3aed]'>{item.shiShen}</Text>
+                      <Text className='text-xs text-[#8B7355]'>{item.shiShen}</Text>
                       {item.bloodName && (
                         <Text className='text-xs text-gray-500'>（{item.bloodName}）</Text>
                       )}
@@ -185,7 +185,7 @@ export default function HistoryDetailPage() {
         {r.missingRemedy && (
           <Card>
             <CardContent className='p-4'>
-              <Text className='block text-lg font-bold text-[#7c3aed] mb-2'>缺数补益方案</Text>
+              <Text className='block text-lg font-bold text-[#8B7355] mb-2'>缺数补益方案</Text>
               <Text className='block text-sm text-gray-700 leading-relaxed'>
                 {r.missingRemedy}
               </Text>
@@ -202,7 +202,7 @@ export default function HistoryDetailPage() {
       <View className='space-y-4'>
         <Card>
           <CardContent className='p-4'>
-            <Text className='block text-lg font-bold text-[#7c3aed] mb-2'>手机号后四位</Text>
+            <Text className='block text-lg font-bold text-[#8B7355] mb-2'>手机号后四位</Text>
             <Text className='block text-2xl font-bold text-gray-800 mb-4'>
               {inputData.phoneLast4}
             </Text>
@@ -218,7 +218,7 @@ export default function HistoryDetailPage() {
                   <Text className='block text-sm font-medium text-gray-700 mb-2'>联合码解读</Text>
                   {r.combinedCodes.map((code: string, idx: number) => (
                     <View key={idx} className='mb-2'>
-                      <Text className='block text-sm font-medium text-[#7c3aed]'>{code}</Text>
+                      <Text className='block text-sm font-medium text-[#8B7355]'>{code}</Text>
                       {r.combinedCodeInterpretations?.[idx] && (
                         <Text className='block text-xs text-gray-600 mt-1'>
                           {r.combinedCodeInterpretations[idx]}
@@ -241,7 +241,7 @@ export default function HistoryDetailPage() {
       <View className='space-y-4'>
         <Card>
           <CardContent className='p-4'>
-            <Text className='block text-lg font-bold text-[#7c3aed] mb-2'>姓名</Text>
+            <Text className='block text-lg font-bold text-[#8B7355] mb-2'>姓名</Text>
             <Text className='block text-2xl font-bold text-gray-800 mb-4'>
               {inputData.name}
             </Text>
@@ -257,7 +257,7 @@ export default function HistoryDetailPage() {
                   <Text className='block text-sm font-medium text-gray-700 mb-2'>联合码解读</Text>
                   {r.combinedCodes.map((code: string, idx: number) => (
                     <View key={idx} className='mb-2'>
-                      <Text className='block text-sm font-medium text-[#7c3aed]'>{code}</Text>
+                      <Text className='block text-sm font-medium text-[#8B7355]'>{code}</Text>
                       {r.combinedCodeInterpretations?.[idx] && (
                         <Text className='block text-xs text-gray-600 mt-1'>
                           {r.combinedCodeInterpretations[idx]}
@@ -280,9 +280,9 @@ export default function HistoryDetailPage() {
       <View className='space-y-4'>
         <Card>
           <CardContent className='p-4'>
-            <Text className='block text-lg font-bold text-[#7c3aed] mb-2'>EFG联合码</Text>
+            <Text className='block text-lg font-bold text-[#8B7355] mb-2'>EFG联合码</Text>
             <View className='flex items-center gap-3 mb-4'>
-              <View className='w-16 h-16 rounded-full bg-[#7c3aed] flex items-center justify-center'>
+              <View className='w-16 h-16 rounded-full bg-[#8B7355] flex items-center justify-center'>
                 <Text className='text-white text-xl font-bold'>{r.efgCode}</Text>
               </View>
               <View>
@@ -295,7 +295,7 @@ export default function HistoryDetailPage() {
         {r.basicInterpretation && (
           <Card>
             <CardContent className='p-4'>
-              <Text className='block text-lg font-bold text-[#7c3aed] mb-2'>基本特征</Text>
+              <Text className='block text-lg font-bold text-[#8B7355] mb-2'>基本特征</Text>
               <Text className='block text-sm text-gray-700 leading-relaxed'>
                 {r.basicInterpretation}
               </Text>
@@ -306,7 +306,7 @@ export default function HistoryDetailPage() {
         {r.educationPlan && (
           <Card>
             <CardContent className='p-4'>
-              <Text className='block text-lg font-bold text-[#7c3aed] mb-2'>教育规划解读</Text>
+              <Text className='block text-lg font-bold text-[#8B7355] mb-2'>教育规划解读</Text>
               <Text className='block text-sm text-gray-700 leading-relaxed'>
                 {r.educationPlan}
               </Text>
@@ -333,12 +333,12 @@ export default function HistoryDetailPage() {
   }
 
   return (
-    <View className='min-h-screen bg-[#f5f3ff]'>
+    <View className='min-h-screen' style={{ backgroundColor: '#F8F6F0' }}>
       {/* 顶部信息栏 */}
       <View className='bg-white px-4 py-4 shadow-sm'>
         <View className='flex items-center gap-3'>
-          <View className='w-10 h-10 rounded-full bg-[#7c3aed]/10 flex items-center justify-center'>
-            <Icon size={20} color='#7c3aed' />
+          <View className='w-10 h-10 rounded-full bg-[#8B7355]/10 flex items-center justify-center'>
+            <Icon size={20} color='#8B7355' />
           </View>
           <View>
             <Text className='block text-lg font-bold text-gray-800'>{featureName}</Text>

@@ -4,12 +4,40 @@ export default defineAppConfig({
     'pages/history/index',
     'pages/history-detail/index',
     'pages/terms/index',
-    'pages/privacy/index'
+    'pages/privacy/index',
+    'pages/profile/index',
+    'pages/settings/index'
   ],
   window: {
     backgroundTextStyle: 'dark',
-    navigationBarBackgroundColor: '#0d0221',
-    navigationBarTitleText: '数字性格密码',
-    navigationBarTextStyle: 'white'
+    navigationBarBackgroundColor: '#F8F6F0',
+    navigationBarTitleText: '文影数理盘',
+    navigationBarTextStyle: 'black'
+  },
+  tabBar: {
+    color: '#999999',
+    selectedColor: '#8B7355',
+    backgroundColor: '#FFFFFF',
+    borderStyle: 'white',
+    list: [
+      {
+        pagePath: 'pages/index/index',
+        text: '首页',
+        iconPath: './assets/tabbar/house.png',
+        selectedIconPath: './assets/tabbar/house-active.png'
+      },
+      {
+        pagePath: 'pages/history/index',
+        text: '历史',
+        iconPath: './assets/tabbar/clock.png',
+        selectedIconPath: './assets/tabbar/clock-active.png'
+      },
+      {
+        pagePath: 'pages/profile/index',
+        text: '我的',
+        iconPath: './assets/tabbar/user.png',
+        selectedIconPath: './assets/tabbar/user-active.png'
+      }
+    ]
   }
 })

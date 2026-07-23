@@ -1,0 +1,123 @@
+import { useState } from 'react'
+import { View, Text } from '@tarojs/components'
+import Taro from '@tarojs/taro'
+import { Avatar, AvatarFallback } from '@/components/ui/avatar'
+import { Card, CardContent } from '@/components/ui/card'
+import {
+  ChevronRight,
+  CreditCard,
+  Headphones,
+  Info,
+  ShieldCheck,
+  FileText,
+  Settings,
+} from 'lucide-react-taro'
+
+interface MenuItem {
+  icon: React.ReactNode
+  label: string
+  onClick: () => void
+}
+
+export default function ProfilePage() {
+  const [nickName] = useState('')
+
+  const menuItems: MenuItem[] = [
+    {
+      icon: <CreditCard size={20} color="#8B7355" />,
+      label: '付费记录',
+      onClick: () => {
+        Taro.showToast({ title: '功能开发中', icon: 'none' })
+      },
+    },
+    {
+      icon: <Headphones size={20} color="#8B7355" />,
+      label: '联系客服',
+      onClick: () => {
+        Taro.showToast({ title: '功能开发中', icon: 'none' })
+      },
+    },
+    {
+      icon: <Info size={20} color="#8B7355" />,
+      label: '关于我们',
+      onClick: () => {
+        Taro.showToast({ title: '功能开发中', icon: 'none' })
+      },
+    },
+    {
+      icon: <ShieldCheck size={20} color="#8B7355" />,
+      label: '隐私协议',
+      onClick: () => {
+        Taro.navigateTo({ url: '/pages/privacy/index' })
+      },
+    },
+    {
+      icon: <FileText size={20} color="#8B7355" />,
+      label: '服务条款',
+      onClick: () => {
+        Taro.navigateTo({ url: '/pages/terms/index' })
+      },
+    },
+    {
+      icon: <Settings size={20} color="#8B7355" />,
+      label: '设置',
+      onClick: () => {
+        Taro.navigateTo({ url: '/pages/settings/index' })
+      },
+    },
+  ]
+
+  return (
+    <View className='min-h-screen bg-[#F8F6F0]'>
+      {/* 顶部用户区域 */}
+      <View
+        className='flex flex-col items-center pt-12 pb-8'
+        style={{ backgroundColor: '#FFFFFF' }}
+      >
+        <Avatar className='w-20 h-20 mb-3'>
+          <AvatarFallback className='bg-[#F5F5F5] text-[#999999] text-2xl'>
+            U
+          </AvatarFallback>
+        </Avatar>
+        <Text
+          className='block text-base font-bold text-[#1A1A1A]'
+          onClick={() => {
+            Taro.showToast({ title: '功能开发中', icon: 'none' })
+          }}
+        >
+          {nickName || '点击登录'}
+        </Text>
+      </View>
+
+      {/* 功能列表 */}
+      <View className='px-5 mt-4'>
+        <Card className='shadow-sm' style={{ borderRadius: '16px' }}>
+          <CardContent className='p-0'>
+            {menuItems.map((item, idx) => (
+              <View key={idx}>
+                <View
+                  className='flex items-center justify-between px-5 py-4 active:opacity-60'
+                  onClick={item.onClick}
+                >
+                  <View className='flex items-center gap-3'>
+                    {item.icon}
+                    <Text className='block text-sm text-[#1A1A1A]'>{item.label}</Text>
+                  </View>
+                  <ChevronRight size={16} color='#C4A882' />
+                </View>
+                {idx < menuItems.length - 1 && (
+                  <View className='mx-5 h-px bg-[#F5F5F5]' />
+                )}
+              </View>
+            ))}
+          </CardContent>
+        </Card>
+      </View>
+
+      {/* 底部版本信息 */}
+      <View className='flex items-center justify-center mt-8 pb-8'>
+        <Text className='block text-xs text-[#999999]'>文影数理盘 v1.0.0</Text>
+      </View>
+    </View>
+  )
+}

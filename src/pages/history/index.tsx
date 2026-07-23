@@ -3,18 +3,20 @@ import { View, Text, ScrollView } from '@tarojs/components'
 import Taro, { useDidShow } from '@tarojs/taro'
 import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog'
-import { ArrowLeft, Trash2, Clock, Calendar, Phone, User, GraduationCap, ChevronRight, Inbox, SquareCheck, Square, CircleAlert } from 'lucide-react-taro'
-import { getAllRecords, deleteRecord, clearAllRecords, type HistoryRecord } from '@/utils/history'
+import { Badge } from '@/components/ui/badge'
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from '@/components/ui/dialog'
+import { getAllRecords, deleteRecord, deleteRecords, clearAllRecords, type HistoryRecord } from '@/utils/history'
+import { Trash2, Clock, ChevronRight } from 'lucide-react-taro'
 
-const FEATURE_LABELS: Record<string, { label: string; color: string }> = {
-  birthday: { label: '生日解读', color: 'bg-amber-100 text-amber-800' },
-  phone: { label: '手机号', color: 'bg-blue-100 text-blue-800' },
-  name: { label: '姓名解读', color: 'bg-purple-100 text-purple-800' },
-  education: { label: '教育方案', color: 'bg-green-100 text-green-800' },
-}
+type FilterType = 'all' | 'birthday' | 'phone' | 'name' | 'education'
 
-const FILTER_TABS = [
+const FILTER_OPTIONS: { key: FilterType; label: string }[] = [
   { key: 'all', label: '全部' },
   { key: 'birthday', label: '生日' },
   { key: 'phone', label: '手机号' },
@@ -22,26 +24,49 @@ const FILTER_TABS = [
   { key: 'education', label: '教育' },
 ]
 
+const FEATURE_LABELS: Record<string, { text: string; color: string }> = {
+  birthday: { text: '生日', color: '#FF8C6B' },
+  phone: { text: '手机', color: '#5B9BD5' },
+  name: { text: '姓名', color: '#9B7ED8' },
+  education: { text: '教育', color: '#6BC78F' },
+}
+
+function formatTime(timestamp: number): string {
+  const d = new Date(timestamp)
+  const now = new Date()
+  const isToday = d.toDateString() === now.toDateString()
+  if (isToday) {
+    return `今天 ${d.getHours().toString().padStart(2, '0')}:${d.getMinutes().toString().padStart(2, '0')}`
+  }
+  return `${d.getMonth() + 1}月${d.getDate()}日 ${d.getHours().toString().padStart(2, '0')}:${d.getMinutes().toString().padStart(2, '0')}`
+}
+
 export default function HistoryPage() {
   const [records, setRecords] = useState<HistoryRecord[]>([])
-  const [filter, setFilter] = useState('all')
+  const [filter, setFilter] = useState<FilterType>('all')
   const [batchMode, setBatchMode] = useState(false)
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
   const [showClearDialog, setShowClearDialog] = useState(false)
   const [showDeleteDialog, setShowDeleteDialog] = useState(false)
 
   const loadRecords = useCallback(() => {
-    const all = getAllRecords()
-    const filtered = filter === 'all' ? all : all.filter(r => r.feature_type === filter)
-    setRecords(filtered)
-  }, [filter])
+    setRecords(getAllRecords())
+  }, [])
 
   useDidShow(() => {
     loadRecords()
   })
 
+  const filteredRecords = filter === 'all' ? records : records.filter(r => r.feature_type === filter)
+
+  const handleDelete = (id: string) => {
+    deleteRecord(id)
+    loadRecords()
+  }
+
   const handleBatchDelete = () => {
-    selectedIds.forEach(id => deleteRecord(id))
+    if (selectedIds.size === 0) return
+    deleteRecords(Array.from(selectedIds))
     setSelectedIds(new Set())
     setBatchMode(false)
     loadRecords()
@@ -49,8 +74,8 @@ export default function HistoryPage() {
 
   const handleClearAll = () => {
     clearAllRecords()
-    setShowClearDialog(false)
     loadRecords()
+    setShowClearDialog(false)
   }
 
   const toggleSelect = (id: string) => {
@@ -60,176 +85,181 @@ export default function HistoryPage() {
     setSelectedIds(next)
   }
 
-  const goDetail = (record: HistoryRecord) => {
-    Taro.navigateTo({
-      url: `/pages/history-detail/index?id=${record.id}`
-    })
-  }
-
-  const getFeatureIcon = (type: string) => {
-    const iconProps = { size: 16 }
-    switch (type) {
-      case 'birthday': return <Calendar {...iconProps} color="#d97706" />
-      case 'phone': return <Phone {...iconProps} color="#2563eb" />
-      case 'name': return <User {...iconProps} color="#7c3aed" />
-      case 'education': return <GraduationCap {...iconProps} color="#059669" />
-      default: return null
-    }
-  }
-
-  const getInputSummary = (record: HistoryRecord): string => {
-    return record.input_data || ''
-  }
-
-  const getResultSummary = (record: HistoryRecord): string => {
-    const r = record.result
-    if (!r) return ''
-    switch (record.feature_type) {
-      case 'birthday':
-        return `主性格 ${r.masterNum || ''} | 缺数 ${r.missingNums?.join(',') || '无'}`
-      case 'phone':
-        return `联合码 ${r.combinedCodes?.join(' ') || ''}`
-      case 'name':
-        return `D=${r.D || ''} C=${r.C || ''} B=${r.B || ''} A=${r.A || ''}`
-      case 'education':
-        return `EFG联合码 ${r.efgCode || ''}`
-      default:
-        return ''
+  const selectAll = () => {
+    if (selectedIds.size === filteredRecords.length) {
+      setSelectedIds(new Set())
+    } else {
+      setSelectedIds(new Set(filteredRecords.map(r => r.id)))
     }
   }
 
   return (
-    <View className='min-h-screen bg-gray-50'>
-      {/* Header */}
-      <View className='bg-white px-4 pt-4 pb-2'>
-        <View className='flex items-center justify-between mb-3'>
-          <View className='flex items-center' onClick={() => Taro.navigateBack()}>
-            <ArrowLeft size={20} color='#333' />
-            <Text className='ml-2 text-base text-gray-800'>历史记录</Text>
-          </View>
-          <View className='flex items-center gap-3'>
-            {records.length > 0 && (
+    <View className='min-h-screen' style={{ backgroundColor: '#F8F6F0' }}>
+      {/* 顶部操作栏 */}
+      <View className='px-5 pt-4 pb-2 flex items-center justify-between' style={{ backgroundColor: '#FFFFFF' }}>
+        <Text className='block text-lg font-bold text-[#1A1A1A]'>历史记录</Text>
+        {records.length > 0 && (
+          <View className='flex items-center gap-2'>
+            {batchMode ? (
               <>
-                <Button
-                  variant='ghost'
-                  size='sm'
-                  onClick={() => {
-                    setBatchMode(!batchMode)
-                    setSelectedIds(new Set())
-                  }}
+                <Text
+                  className='block text-xs text-[#8B7355]'
+                  onClick={selectAll}
                 >
-                  <Text className='text-xs'>{batchMode ? '取消' : '批量管理'}</Text>
-                </Button>
-                <Button
-                  variant='ghost'
-                  size='sm'
-                  onClick={() => setShowClearDialog(true)}
+                  {selectedIds.size === filteredRecords.length ? '取消全选' : '全选'}
+                </Text>
+                <Text
+                  className='block text-xs text-[#999999]'
+                  onClick={() => { setBatchMode(false); setSelectedIds(new Set()) }}
                 >
-                  <Trash2 size={14} color='#ef4444' />
-                  <Text className='ml-1 text-xs text-red-500'>清空</Text>
-                </Button>
+                  完成
+                </Text>
               </>
+            ) : (
+              <Text
+                className='block text-xs text-[#999999]'
+                onClick={() => setBatchMode(true)}
+              >
+                管理
+              </Text>
             )}
           </View>
-        </View>
-
-        {/* Filter tabs */}
-        <View className='flex gap-2 overflow-x-auto pb-2'>
-          {FILTER_TABS.map(tab => (
-            <View
-              key={tab.key}
-              className={`px-3 py-1 rounded-full text-xs whitespace-nowrap ${
-                filter === tab.key
-                  ? 'bg-[#6366f1] text-white'
-                  : 'bg-gray-100 text-gray-600'
-              }`}
-              onClick={() => setFilter(tab.key)}
-            >
-              {tab.label}
-            </View>
-          ))}
-        </View>
+        )}
       </View>
 
-      {/* Batch delete bar */}
-      {batchMode && selectedIds.size > 0 && (
-        <View className='bg-red-50 px-4 py-2 flex items-center justify-between'>
-          <Text className='text-xs text-red-600'>已选 {selectedIds.size} 条</Text>
-          <Button size='sm' variant='destructive' onClick={() => setShowDeleteDialog(true)}>
-            <Text className='text-xs text-white'>删除选中</Text>
-          </Button>
+      {/* 筛选标签 */}
+      <View className='px-5 py-3 flex gap-2' style={{ backgroundColor: '#FFFFFF' }}>
+        {FILTER_OPTIONS.map(opt => (
+          <View
+            key={opt.key}
+            className='px-4 py-1.5 rounded-full text-xs transition-colors'
+            style={{
+              backgroundColor: filter === opt.key ? '#8B7355' : '#F5F5F5',
+              color: filter === opt.key ? '#FFFFFF' : '#666666',
+            }}
+            onClick={() => setFilter(opt.key)}
+          >
+            <Text
+              className='block text-xs'
+              style={{ color: filter === opt.key ? '#FFFFFF' : '#666666' }}
+            >
+              {opt.label}
+            </Text>
+          </View>
+        ))}
+      </View>
+
+      {/* 批量操作栏 */}
+      {batchMode && filteredRecords.length > 0 && (
+        <View className='px-5 py-2 flex items-center justify-between' style={{ backgroundColor: '#FFFFFF', borderTopWidth: '1px', borderTopColor: '#F5F5F5' }}>
+          <Text className='block text-xs text-[#999999]'>
+            已选 {selectedIds.size} / {filteredRecords.length} 条
+          </Text>
+          <View className='flex items-center gap-3'>
+            <Text
+              className='block text-xs text-[#ef4444]'
+              onClick={() => setShowClearDialog(true)}
+            >
+              清空全部
+            </Text>
+            <Button
+              variant='destructive'
+              className='rounded-3xl'
+              disabled={selectedIds.size === 0}
+              onClick={() => setShowDeleteDialog(true)}
+            >
+              <Text className='text-white text-xs'>删除选中</Text>
+            </Button>
+          </View>
         </View>
       )}
 
-      {/* Records list */}
-      <ScrollView scrollY className='px-4 py-3' style={{ height: 'calc(100vh - 160px)' }}>
-        {records.length === 0 ? (
-          <View className='flex flex-col items-center justify-center py-20'>
-            <Inbox size={48} color='#d1d5db' />
-            <Text className='mt-4 text-sm text-gray-400 block'>暂无查询记录</Text>
-            <Text className='mt-1 text-xs text-gray-300 block'>快去解锁你的数理盘吧！</Text>
-            <Button
-              className='mt-6 bg-[#6366f1] text-white rounded-full px-6'
-              size='sm'
-              onClick={() => Taro.switchTab({ url: '/pages/index/index' })}
-            >
-              <Text className='text-sm text-white'>去查询</Text>
-            </Button>
-          </View>
-        ) : (
-          <View className='flex flex-col gap-3'>
-            {records.map(record => {
-              const feature = FEATURE_LABELS[record.feature_type] || { label: '未知', color: 'bg-gray-100 text-gray-600' }
-              return (
-                <Card
-                  key={record.id}
-                  className='bg-white rounded-xl shadow-sm overflow-hidden'
-                  onClick={() => !batchMode && goDetail(record)}
-                >
-                  <CardContent className='p-3'>
-                    <View className='flex items-start justify-between'>
-                      <View className='flex-1'>
-                        {/* Top row: time + feature tag */}
-                        <View className='flex items-center gap-2 mb-2'>
-                          <Clock size={12} color='#9ca3af' />
-                          <Text className='text-xs text-gray-400'>{record.timestamp}</Text>
-                          <View className={`px-2 py-0.5 rounded-full text-xs ${feature.color}`}>
-                            {feature.label}
+      {/* 记录列表 */}
+      <ScrollView scrollY style={{ height: 'calc(100vh - 180px)' }}>
+        <View className='px-5 py-3'>
+          {filteredRecords.length === 0 ? (
+            <View className='flex flex-col items-center justify-center pt-20'>
+              <Clock size={48} color='#C4A882' />
+              <Text className='block text-sm text-[#999999] mt-4'>暂无历史记录</Text>
+              <Text className='block text-xs text-[#BBBBBB] mt-1'>完成一次解读后，记录会保存在这里</Text>
+            </View>
+          ) : (
+            <View className='flex flex-col gap-3'>
+              {filteredRecords.map(record => {
+                const feature = FEATURE_LABELS[record.feature_type] || { text: '未知', color: '#999999' }
+                const isSelected = selectedIds.has(record.id)
+                return (
+                  <Card
+                    key={record.id}
+                    className='shadow-sm'
+                    style={{
+                      borderRadius: '16px',
+                      boxShadow: '0 2px 12px rgba(0,0,0,0.06)',
+                      opacity: batchMode && !isSelected ? 0.5 : 1,
+                    }}
+                    onClick={() => {
+                      if (batchMode) {
+                        toggleSelect(record.id)
+                      } else {
+                        Taro.navigateTo({ url: `/pages/history-detail/index?id=${record.id}` })
+                      }
+                    }}
+                  >
+                    <CardContent className='p-4'>
+                      <View className='flex items-start justify-between'>
+                        <View className='flex-1'>
+                          <View className='flex items-center gap-2 mb-2'>
+                            <Badge
+                              className='text-xs py-0.5 px-2'
+                              style={{ backgroundColor: feature.color + '20', color: feature.color }}
+                            >
+                              <Text className='text-xs' style={{ color: feature.color }}>{feature.text}</Text>
+                            </Badge>
+                            <Text className='block text-xs text-[#999999]'>
+                              {formatTime(record.timestamp)}
+                            </Text>
                           </View>
-                        </View>
-
-                        {/* Input summary */}
-                        <View className='flex items-center gap-2 mb-1'>
-                          {getFeatureIcon(record.feature_type)}
-                          <Text className='text-sm text-gray-800 font-medium block'>
-                            {getInputSummary(record)}
+                          <Text className='block text-sm text-[#1A1A1A] leading-relaxed'>
+                            {record.result_summary}
                           </Text>
                         </View>
-
-                        {/* Result summary */}
-                        <Text className='text-xs text-gray-500 block mt-1'>
-                          {getResultSummary(record)}
-                        </Text>
-                      </View>
-
-                      {/* Right side: batch checkbox or arrow */}
-                      {batchMode ? (
-                        <View onClick={(e) => { e.stopPropagation(); toggleSelect(record.id) }}>
-                          {selectedIds.has(record.id)
-                            ? <SquareCheck size={20} color='#6366f1' />
-                            : <Square size={20} color='#d1d5db' />
-                          }
+                        <View className='flex items-center gap-1 ml-2'>
+                          {batchMode ? (
+                            <View
+                              className='w-5 h-5 rounded-full border-2 flex items-center justify-center'
+                              style={{
+                                borderColor: isSelected ? '#8B7355' : '#C4A882',
+                                backgroundColor: isSelected ? '#8B7355' : 'transparent',
+                              }}
+                            >
+                              {isSelected && <Text className='block text-white text-xs'>✓</Text>}
+                            </View>
+                          ) : (
+                            <ChevronRight size={16} color='#C4A882' />
+                          )}
                         </View>
-                      ) : (
-                        <ChevronRight size={16} color='#d1d5db' />
+                      </View>
+                      {!batchMode && (
+                        <View className='mt-2 pt-2 flex justify-end' style={{ borderTopWidth: '1px', borderTopColor: '#F5F5F5' }}>
+                          <View
+                            className='flex items-center gap-1 px-2 py-1 rounded-full active:opacity-60'
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              handleDelete(record.id)
+                            }}
+                          >
+                            <Trash2 size={12} color='#ef4444' />
+                            <Text className='block text-xs text-[#ef4444]'>删除</Text>
+                          </View>
+                        </View>
                       )}
-                    </View>
-                  </CardContent>
-                </Card>
-              )
-            })}
-          </View>
-        )}
+                    </CardContent>
+                  </Card>
+                )
+              })}
+            </View>
+          )}
+        </View>
       </ScrollView>
 
       {/* Clear all confirmation */}
@@ -237,20 +267,17 @@ export default function HistoryPage() {
         <DialogContent>
           <DialogHeader>
             <DialogTitle>
-              <View className='flex items-center gap-2'>
-                <CircleAlert size={20} color='#ef4444' />
-                <Text>确认清空</Text>
-              </View>
+              <Text>确认清空</Text>
             </DialogTitle>
           </DialogHeader>
-          <Text className='text-sm text-gray-600 py-2 block'>
+          <Text className='block text-sm text-[#666666] py-2'>
             确定要清空所有历史记录吗？此操作不可恢复。
           </Text>
           <DialogFooter>
-            <Button variant='outline' onClick={() => setShowClearDialog(false)}>
+            <Button variant='outline' className='border-[#C4A882] text-[#8B7355] rounded-3xl' onClick={() => setShowClearDialog(false)}>
               <Text>取消</Text>
             </Button>
-            <Button variant='destructive' onClick={handleClearAll}>
+            <Button variant='destructive' className='rounded-3xl' onClick={handleClearAll}>
               <Text className='text-white'>确认清空</Text>
             </Button>
           </DialogFooter>
@@ -265,14 +292,14 @@ export default function HistoryPage() {
               <Text>确认删除</Text>
             </DialogTitle>
           </DialogHeader>
-          <Text className='text-sm text-gray-600 py-2 block'>
+          <Text className='block text-sm text-[#666666] py-2'>
             确定要删除选中的 {selectedIds.size} 条记录吗？
           </Text>
           <DialogFooter>
-            <Button variant='outline' onClick={() => setShowDeleteDialog(false)}>
+            <Button variant='outline' className='border-[#C4A882] text-[#8B7355] rounded-3xl' onClick={() => setShowDeleteDialog(false)}>
               <Text>取消</Text>
             </Button>
-            <Button variant='destructive' onClick={handleBatchDelete}>
+            <Button variant='destructive' className='rounded-3xl' onClick={handleBatchDelete}>
               <Text className='text-white'>确认删除</Text>
             </Button>
           </DialogFooter>
