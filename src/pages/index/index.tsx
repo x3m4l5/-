@@ -6,6 +6,7 @@ import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { saveRecord } from '@/utils/history'
+import { isPrivacyAgreed, agreePrivacy } from '@/utils/privacy'
 import {
   calculateLifeCode,
   calculatePhoneNumber,
@@ -56,6 +57,8 @@ export default function Index() {
   const [showIntroModal, setShowIntroModal] = useState(false)
   // 退出确认弹窗
   const [showExitConfirm, setShowExitConfirm] = useState(false)
+  // 隐私协议弹窗
+  const [showPrivacyModal, setShowPrivacyModal] = useState(false)
 
   // 回到顶部
   const scrollRef = useRef<any>(null)
@@ -67,9 +70,14 @@ export default function Index() {
   const progressTimerRef = useRef<any>(null)
 
   // 加载历史
-  // 每次打开小程序显示功能介绍弹窗
+  // 每次打开小程序检查隐私协议
   useDidShow(() => {
-    setShowIntroModal(true)
+    if (!isPrivacyAgreed()) {
+      setShowPrivacyModal(true)
+    } else {
+      setShowPrivacyModal(false)
+      setShowIntroModal(true)
+    }
   })
 
   // 微信小程序端：使用 enableAlertBeforeUnload 拦截退出
@@ -928,6 +936,83 @@ export default function Index() {
           )}
         </View>
       </ScrollView>
+
+      {/* 隐私协议弹窗 */}
+      {showPrivacyModal && (
+        <View
+          className="fixed inset-0 flex items-center justify-center z-[1000]"
+          style={{ backgroundColor: 'rgba(0,0,0,0.75)' }}
+        >
+          <View className="bg-white rounded-2xl mx-6 w-full max-w-sm overflow-hidden">
+            {/* 弹窗头部 */}
+            <View className="bg-gradient-to-r from-[#7c3aed] to-[#a855f7] px-6 py-4">
+              <Text className="block text-white text-xl font-bold text-center">
+                服务协议与隐私保护
+              </Text>
+              <Text className="block text-white/80 text-xs text-center mt-1">
+                请您在使用服务前仔细阅读以下协议
+              </Text>
+            </View>
+
+            {/* 弹窗内容 */}
+            <View className="px-6 py-5">
+              <Text className="block text-gray-600 text-sm leading-relaxed mb-4">
+                欢迎使用「数字性格密码解读」小程序。为保护您的个人信息安全，我们制定了以下协议，请您仔细阅读并确认同意：
+              </Text>
+
+              <View className="space-y-3 mb-4">
+                <View
+                  className="flex items-center justify-between bg-gray-50 rounded-xl px-4 py-3"
+                  onClick={() => Taro.navigateTo({ url: '/pages/terms/index' })}
+                >
+                  <Text className="block text-sm text-gray-700">《服务条款》</Text>
+                  <Text className="block text-xs text-purple-500">查看全文 &gt;</Text>
+                </View>
+
+                <View
+                  className="flex items-center justify-between bg-gray-50 rounded-xl px-4 py-3"
+                  onClick={() => Taro.navigateTo({ url: '/pages/privacy/index' })}
+                >
+                  <Text className="block text-sm text-gray-700">《隐私协议》</Text>
+                  <Text className="block text-xs text-purple-500">查看全文 &gt;</Text>
+                </View>
+              </View>
+
+              <Text className="block text-xs text-gray-400 leading-relaxed mb-4">
+                点击「同意」即表示您已阅读并同意上述协议的全部内容。如不同意，将无法使用本小程序。
+              </Text>
+            </View>
+
+            {/* 操作按钮 */}
+            <View className="px-6 pb-6 pt-1 flex gap-3">
+              <Button
+                variant="outline"
+                className="flex-1 border-gray-300 text-gray-600 py-3 rounded-xl text-sm"
+                onClick={() => {
+                  setShowPrivacyModal(false)
+                  const env = Taro.getEnv()
+                  const isMiniApp = env === Taro.ENV_TYPE.WEAPP || env === Taro.ENV_TYPE.TT
+                  if (isMiniApp) {
+                    Taro.exitMiniProgram?.()
+                  }
+                }}
+              >
+                不同意
+              </Button>
+              <Button
+                className="flex-1 bg-gradient-to-r from-[#7c3aed] to-[#a855f7] text-white font-bold py-3 rounded-xl text-sm"
+                onClick={() => {
+                  agreePrivacy()
+                  setShowPrivacyModal(false)
+                  setShowIntroModal(true)
+                }}
+              >
+                同意
+              </Button>
+            </View>
+          </View>
+        </View>
+      )}
 
       {/* 功能介绍弹窗 */}
       {showIntroModal && (

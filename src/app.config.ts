@@ -2,7 +2,9 @@ export default defineAppConfig({
   pages: [
     'pages/index/index',
     'pages/history/index',
-    'pages/history-detail/index'
+    'pages/history-detail/index',
+    'pages/terms/index',
+    'pages/privacy/index'
   ],
   window: {
     backgroundTextStyle: 'dark',
