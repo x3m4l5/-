@@ -1,0 +1,280 @@
+/* 数理盘可视化组件样式 */
+/* 全 rpx 单位，纯 View + SCSS 实现 */
+
+/* ===== 容器 ===== */
+.dd-container {
+  position: relative;
+  width: 100%;
+  padding-bottom: 97%; /* 保持宽高比 ≈ 351:340 */
+  overflow: hidden;
+  background-color: #ffffff;
+}
+
+/* ===== 竖线（红色） ===== */
+.dd-vertical-line {
+  width: 4rpx;
+  background-color: #c0392b;
+  z-index: 5;
+}
+
+/* ===== 括号（D 形，红色） ===== */
+.dd-bracket {
+  border: 4rpx solid #c0392b;
+  border-left: none;
+  border-radius: 0 30rpx 30rpx 0;
+  z-index: 4;
+  box-sizing: border-box;
+}
+
+.dd-bracket-bg {
+  background-color: #faf5ef;
+  border-radius: 0 20rpx 20rpx 0;
+  z-index: 0;
+}
+
+/* ===== 连线层 ===== */
+.dd-lines-layer {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+}
+
+.dd-line {
+  z-index: 1;
+}
+
+.dd-line-dashed {
+  opacity: 0.6;
+}
+
+/* ===== 输入区 ===== */
+.dd-input-label {
+  font-size: 20rpx;
+  color: #8b7355;
+  white-space: nowrap;
+  z-index: 3;
+}
+
+.dd-small-box {
+  background-color: #f5f0e8;
+  border-radius: 6rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 3;
+}
+
+.dd-small-num {
+  font-size: 24rpx;
+  color: #5a4632;
+  font-weight: 500;
+}
+
+.dd-arrow {
+  height: 2rpx;
+  background-color: #c0a882;
+  z-index: 2;
+}
+
+.dd-arrow::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  top: -4rpx;
+  width: 0;
+  height: 0;
+  border-left: 8rpx solid #c0a882;
+  border-top: 5rpx solid transparent;
+  border-bottom: 5rpx solid transparent;
+}
+
+.dd-var-box {
+  background-color: #ffffff;
+  border: 2rpx solid #c0a882;
+  border-radius: 6rpx;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  z-index: 3;
+  box-sizing: border-box;
+}
+
+.dd-var-num {
+  font-size: 26rpx;
+  color: #5a4632;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.dd-var-label {
+  font-size: 16rpx;
+  color: #8b7355;
+  line-height: 1;
+  margin-top: -2rpx;
+}
+
+/* ===== 计算节点 ===== */
+.dd-node {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  z-index: 10;
+  box-sizing: border-box;
+  border-radius: 8rpx;
+}
+
+/* E, F 节点（实心深色） */
+.dd-node-ef {
+  background-color: #5a4632;
+  border-radius: 8rpx;
+}
+
+.dd-node-num {
+  font-size: 26rpx;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.dd-node-num-ef {
+  color: #ffffff;
+}
+
+.dd-node-letter {
+  font-size: 14rpx;
+  line-height: 1;
+  margin-top: -2rpx;
+}
+
+.dd-node-ef .dd-node-letter {
+  color: rgba(255, 255, 255, 0.7);
+}
+
+/* G 节点（核心大圆，橙色渐变模拟） */
+.dd-node-g {
+  background-color: #e8a87c;
+  border-radius: 50%;
+  border: 3rpx solid #d4956a;
+}
+
+.dd-g-letter {
+  font-size: 16rpx;
+  color: rgba(255, 255, 255, 0.8);
+  line-height: 1;
+}
+
+.dd-g-num {
+  font-size: 32rpx;
+  color: #ffffff;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+/* O, N, P 节点（橙色系） */
+.dd-node-opn {
+  background-color: #f5dcc8;
+  border: 2rpx solid #e8a87c;
+  border-radius: 8rpx;
+}
+
+.dd-node-opn .dd-node-num {
+  color: #8b5e3c;
+}
+
+.dd-node-opn .dd-node-letter {
+  color: #b07d5a;
+}
+
+/* H, I, J 节点（绿色系） */
+.dd-node-hij {
+  background-color: #d4edda;
+  border: 2rpx solid #6bc78f;
+  border-radius: 8rpx;
+}
+
+.dd-node-hij .dd-node-num {
+  color: #2d6a3f;
+}
+
+.dd-node-hij .dd-node-letter {
+  color: #4a9b5f;
+}
+
+/* K, L, M 节点（棕色系） */
+.dd-node-klm {
+  background-color: #f0e6d8;
+  border: 2rpx solid #c4a882;
+  border-radius: 8rpx;
+}
+
+.dd-node-klm .dd-node-num {
+  color: #5a4632;
+}
+
+.dd-node-klm .dd-node-letter {
+  color: #8b7355;
+}
+
+/* ===== 分区标签 ===== */
+.dd-section-label {
+  font-size: 18rpx;
+  white-space: nowrap;
+  z-index: 6;
+}
+
+.dd-section-label-green {
+  color: #4a9b5f;
+}
+
+.dd-section-label-brown {
+  color: #8b7355;
+}
+
+.dd-section-label-orange {
+  color: #c07d3c;
+  font-size: 16rpx;
+}
+
+/* ===== 联合码标签（可点击） ===== */
+.dd-code-label {
+  font-size: 20rpx;
+  font-weight: 500;
+  white-space: nowrap;
+  z-index: 11;
+  padding: 2rpx 4rpx;
+}
+
+/* ===== 底部图例 ===== */
+.dd-legend {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  flex-direction: row;
+  justify-content: center;
+  gap: 24rpx;
+  z-index: 6;
+}
+
+.dd-legend-item {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 6rpx;
+}
+
+.dd-legend-dot {
+  width: 14rpx;
+  height: 14rpx;
+  border-radius: 50%;
+}
+
+.dd-legend-text {
+  font-size: 18rpx;
+  color: #8b7355;
+}
