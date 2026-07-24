@@ -447,9 +447,9 @@ export function getBloodRelativeNumbers(dayMaster: number, gender: string): Bloo
   // 母系血亲链（印星链）
   if (mom !== null) {
     result.外婆 = findNumberByShiShen(mom, '正印')
-    result.外公 = findNumberByShiShen(mom, '偏财')
-    result.舅舅 = findNumberByShiShen(mom, '劫财')
-    result.姨妈 = findNumberByShiShen(mom, '比肩')
+    result.外公 = findNumberByShiShen(mom, '正官')
+    result.舅舅 = findNumberByShiShen(mom, '比肩')
+    result.姨妈 = findNumberByShiShen(mom, '劫财')
   } else {
     result.外婆 = null; result.外公 = null
     result.舅舅 = null; result.姨妈 = null
