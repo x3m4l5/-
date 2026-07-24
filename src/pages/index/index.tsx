@@ -19,7 +19,7 @@ import {
 } from '@/utils/numerology'
 import { CHAR_STROKES } from '@/utils/char-strokes'
 import { combinedCodesFull, unionCode81 } from '@/utils/numerology-data'
-import { getGrowthKnowledge } from '@/utils/edu-knowledge'
+import { EDU_KNOWLEDGE } from '@/utils/edu-knowledge'
 import { Clock, ArrowLeft } from 'lucide-react-taro'
 
 type GridMode = 'grid' | 'birthday' | 'phone' | 'name' | 'education'
@@ -605,7 +605,7 @@ export default function Index() {
     const { E, F, G } = result
     const efgCode = `${E}${F}${G}`
     const basicInterpretation = combinedCodesFull[efgCode] || unionCode81[efgCode] || '暂无解读'
-    const growthData = getGrowthKnowledge(efgCode)
+    const eduInterpretation = EDU_KNOWLEDGE[efgCode] || '暂无成长方案解读'
 
     return (
       <View style={{ backgroundColor: '#F8F6F0' }}>
@@ -629,37 +629,9 @@ export default function Index() {
               <Text className='block text-sm text-[#666666] leading-relaxed'>{basicInterpretation}</Text>
             ))}
 
-            {growthData ? (
-              <>
-                {renderResultCard('性格特质', (
-                  <Text className='block text-sm text-[#666666] leading-relaxed'>{growthData.personality}</Text>
-                ))}
-
-                {renderResultCard('天赋优势', (
-                  <Text className='block text-sm text-[#666666] leading-relaxed'>{growthData.talents}</Text>
-                ))}
-
-                {renderResultCard('成长短板', (
-                  <Text className='block text-sm text-[#666666] leading-relaxed'>{growthData.weaknesses}</Text>
-                ))}
-
-                {renderResultCard('科学教育建议', (
-                  <View>
-                    {growthData.suggestions.split('\n').map((line, i) => (
-                      line.trim() ? <Text key={i} className='block text-sm text-[#666666] leading-relaxed mb-1'>{line.trim()}</Text> : null
-                    ))}
-                  </View>
-                ))}
-
-                {renderResultCard('优势培养方向', (
-                  <Text className='block text-sm text-[#666666] leading-relaxed'>{growthData.directions}</Text>
-                ))}
-              </>
-            ) : (
-              renderResultCard('成长方案解读', (
-                <Text className='block text-sm text-[#666666] leading-relaxed'>暂无成长方案解读</Text>
-              ))
-            )}
+            {renderResultCard('成长方案解读', (
+              <Text className='block text-sm text-[#666666] leading-relaxed'>{eduInterpretation}</Text>
+            ))}
 
             {showScrollTop && (
               <View
