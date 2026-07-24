@@ -1,6 +1,6 @@
 /**
  * 数字性格密码 · 核心计算引擎
- * 实现：数字根、七魄(E/F/G)、12组联合码、血亲关系
+ * 实现：数字根、0转5、七魄(E/F/G)、12组联合码、血亲关系
  * 纯离线计算，与网页版完全一致
  */
 
@@ -117,8 +117,8 @@ export function calculateLifeCode(
   const yearStr = String(year).padStart(4, '0')
   const centuryStr = yearStr.substring(0, 2)
   const yearLastStr = yearStr.substring(2, 4)
-  const C = root(parseInt(centuryStr[0]) + parseInt(centuryStr[1]))
-  const D = root(parseInt(yearLastStr[0]) + parseInt(yearLastStr[1]))
+  const C = root(parseInt(centuryStr[0]) + parseInt(centuryStr[1])) || 5
+  const D = root(parseInt(yearLastStr[0]) + parseInt(yearLastStr[1])) || 5
 
   // 3. 日期和月份
   const dayStr = String(day).padStart(2, '0')
@@ -217,11 +217,11 @@ export function calculatePhoneNumber(
   const digits = clean.split('').map(Number)
 
   // 2. 逆序映射：D=第一位, C=第二位, B=第三位, A=第四位
-  // 0保持原值，不做转换
-  const D = digits[0]
-  const C = digits[1]
-  const B = digits[2]
-  const A = digits[3]
+  // 0转换为5
+  const D = digits[0] === 0 ? 5 : digits[0]
+  const C = digits[1] === 0 ? 5 : digits[1]
+  const B = digits[2] === 0 ? 5 : digits[2]
+  const A = digits[3] === 0 ? 5 : digits[3]
 
   // 4. E~P（与生日相同）
   const E = root(A + B)
