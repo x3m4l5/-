@@ -16,8 +16,6 @@ import {
   getUnionCodeInterpretation,
   isSpecialUnionCode,
   root,
-  getElement,
-  getYinYang,
 } from '@/utils/numerology'
 import { CHAR_STROKES } from '@/utils/char-strokes'
 import { combinedCodesFull, unionCode81 } from '@/utils/numerology-data'
@@ -687,6 +685,11 @@ export default function Index() {
     const dayMaster = G
     const isBirthday = inputType === 'birthday'
 
+    const getElement = (n: number) => {
+      const map: Record<number, string> = { 1: '木', 2: '火', 3: '木', 4: '火', 5: '土', 6: '金', 7: '金', 8: '水', 9: '水' }
+      return map[n] || '土'
+    }
+    const getYinYang = (n: number) => n % 2 === 0 ? '阴' : '阳'
     const fiveElements = getElement(G)
     const yinYang = getYinYang(G)
 
