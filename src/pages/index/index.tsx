@@ -874,13 +874,13 @@ export default function Index() {
                       if (getShiShenFrom(motherNum, i) === '正印') { motherChain.push({ relative: '外婆', number: i, shiShen: getShiShen(dayMaster, i) }); break }
                     }
                     for (let i = 1; i <= 9; i++) {
-                      if (getShiShenFrom(motherNum, i) === '正官') { motherChain.push({ relative: '外公', number: i, shiShen: getShiShen(dayMaster, i) }); break }
+                      if (getShiShenFrom(motherNum, i) === '偏财') { motherChain.push({ relative: '外公', number: i, shiShen: getShiShen(dayMaster, i) }); break }
                     }
                     for (let i = 1; i <= 9; i++) {
-                      if (i !== motherNum && getShiShenFrom(motherNum, i) === '比肩') { motherChain.push({ relative: '舅舅', number: i, shiShen: getShiShen(dayMaster, i) }); break }
+                      if (i !== motherNum && getShiShenFrom(motherNum, i) === '劫财') { motherChain.push({ relative: '舅舅', number: i, shiShen: getShiShen(dayMaster, i) }); break }
                     }
                     for (let i = 1; i <= 9; i++) {
-                      if (i !== motherNum && getShiShenFrom(motherNum, i) === '劫财') { motherChain.push({ relative: '姨妈', number: i, shiShen: getShiShen(dayMaster, i) }); break }
+                      if (i !== motherNum && getShiShenFrom(motherNum, i) === '比肩') { motherChain.push({ relative: '姨妈', number: i, shiShen: getShiShen(dayMaster, i) }); break }
                     }
                   }
 
