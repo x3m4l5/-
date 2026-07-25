@@ -1,5 +1,8 @@
-import { Controller, Get } from '@nestjs/common';
+import { Controller, Get, Res } from '@nestjs/common';
 import { AppService } from '@/app.service';
+import { Response } from 'express';
+import * as fs from 'fs';
+import * as path from 'path';
 
 @Controller()
 export class AppController {
@@ -19,5 +22,18 @@ export class AppController {
       status: 'success',
       data: new Date().toISOString(),
     };
+  }
+
+  @Get('download/numerology-files.zip')
+  downloadNumerologyFiles(@Res() res: Response) {
+    const filePath = path.resolve('/tmp/numerology-files.zip');
+    if (!fs.existsSync(filePath)) {
+      res.status(404).json({ error: 'File not found' });
+      return;
+    }
+    res.setHeader('Content-Type', 'application/zip');
+    res.setHeader('Content-Disposition', 'attachment; filename="numerology-files.zip"');
+    const stream = fs.createReadStream(filePath);
+    stream.pipe(res);
   }
 }
