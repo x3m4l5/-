@@ -95,48 +95,34 @@ export default function Index() {
   const [eduIntroNoToday, setEduIntroNoToday] = useState(false)
   const [eduIntroNoForever, setEduIntroNoForever] = useState(false)
 
-  // 双击左下角返回首页
-  const lastTapRef = useRef(0)
+  // 双击首页Tab返回首页
+  const lastTabTapRef = useRef(0)
   const [showBackHint, setShowBackHint] = useState(false)
   const backHintTimerRef = useRef<any>(null)
-  const touchStartRef = useRef({ x: 0, y: 0 })
 
-  const handlePageTouchStart = useCallback((e: any) => {
-    const t = e.touches?.[0]
-    if (t) touchStartRef.current = { x: t.clientX, y: t.clientY }
-  }, [])
-
-  const handlePageTouchEnd = useCallback((e: any) => {
-    // 只在左下角区域触发（左80px × 底部80px）
-    const t = e.changedTouches?.[0]
-    if (!t) return
-    const sysInfo = Taro.getSystemInfoSync()
-    const screenH = sysInfo.windowHeight || 667
-    const inCorner = t.clientX < 80 && t.clientY > screenH - 80
-    // 触摸起点也要在左下角附近（排除滑动误触）
-    const start = touchStartRef.current
-    const startInCorner = start.x < 100 && start.y > screenH - 100
-    if (!inCorner || !startInCorner) return
-
+  Taro.useTabItemTap((item) => {
+    // 只在首页Tab（第一个tab）触发
+    if (String(item.index) !== '0') return
     const now = Date.now()
-    if (now - lastTapRef.current < 800) {
-      // 双击 → 返回首页
+    if (now - lastTabTapRef.current < 800) {
+      // 双击 → 返回首页主宫格
       setShowBackHint(false)
-      lastTapRef.current = 0
+      lastTabTapRef.current = 0
       setShowResult(false)
       setResult(null)
       setGridMode('grid')
+      if (backHintTimerRef.current) clearTimeout(backHintTimerRef.current)
     } else {
-      // 单击 → 提示
-      lastTapRef.current = now
+      // 单击 → 提示"再按一次返回首页"
+      lastTabTapRef.current = now
       setShowBackHint(true)
       if (backHintTimerRef.current) clearTimeout(backHintTimerRef.current)
       backHintTimerRef.current = setTimeout(() => {
         setShowBackHint(false)
-        lastTapRef.current = 0
+        lastTabTapRef.current = 0
       }, 2000)
     }
-  }, [])
+  })
 
   // 回到顶部
   const scrollRef = useRef<any>(null)
@@ -1002,18 +988,14 @@ export default function Index() {
   }
 
   return (
-    <View
-      className='h-full relative'
-      onTouchStart={handlePageTouchStart}
-      onTouchEnd={handlePageTouchEnd}
-    >
+    <View className='h-full relative'>
       {showResult ? renderResult() : renderInput()}
 
-      {/* 左下角双击提示气泡 */}
+      {/* 双击首页Tab提示气泡 */}
       {showBackHint && (
-        <View style={{ position: 'fixed', left: 0, bottom: 70, zIndex: 9999 }}>
-          <View className='bg-black/80 rounded-r-lg px-3 py-2'>
-            <Text className='text-white text-xs'>再次点击返回首页</Text>
+        <View style={{ position: 'fixed', left: '50%', bottom: 70, transform: 'translateX(-50%)', zIndex: 9999 }}>
+          <View className='bg-black/80 rounded-lg px-4 py-2'>
+            <Text className='text-white text-xs'>再按一次返回首页</Text>
           </View>
         </View>
       )}
