@@ -100,9 +100,10 @@ export default function Index() {
   const [showBackHint, setShowBackHint] = useState(false)
   const backHintTimerRef = useRef<any>(null)
 
-  const handleCornerTap = useCallback(() => {
+  const handleCornerTap = useCallback((e?: any) => {
+    if (e) { e.stopPropagation() && e.preventDefault?.() }
     const now = Date.now()
-    if (now - lastTapRef.current < 500) {
+    if (now - lastTapRef.current < 800) {
       // 双击 → 返回首页
       setShowBackHint(false)
       lastTapRef.current = 0
@@ -992,10 +993,10 @@ export default function Index() {
       {(gridMode !== 'grid' || showResult) && (
         <View
           style={{
-            position: 'fixed', left: 0, bottom: 50,
-            width: '44px', height: '44px', zIndex: 900,
+            position: 'fixed', left: 0, bottom: 60,
+            width: '60px', height: '60px', zIndex: 900,
           }}
-          onClick={handleCornerTap}
+          onTouchEnd={handleCornerTap}
         />
       )}
 
@@ -1003,11 +1004,11 @@ export default function Index() {
       {showBackHint && (
         <View
           style={{
-            position: 'fixed', left: '16px', bottom: '110px', zIndex: 901,
+            position: 'fixed', left: '16px', bottom: '130px', zIndex: 901,
             backgroundColor: 'rgba(0,0,0,0.75)', borderRadius: '8px',
             padding: '8px 14px',
           }}
-          onClick={handleCornerTap}
+          onTouchEnd={handleCornerTap}
         >
           <Text className='block text-xs text-white'>再次点击返回首页</Text>
         </View>
