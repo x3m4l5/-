@@ -95,6 +95,32 @@ export default function Index() {
   const [eduIntroNoToday, setEduIntroNoToday] = useState(false)
   const [eduIntroNoForever, setEduIntroNoForever] = useState(false)
 
+  // 双击左下角返回首页
+  const lastTapRef = useRef(0)
+  const [showBackHint, setShowBackHint] = useState(false)
+  const backHintTimerRef = useRef<any>(null)
+
+  const handleCornerTap = useCallback(() => {
+    const now = Date.now()
+    if (now - lastTapRef.current < 500) {
+      // 双击 → 返回首页
+      setShowBackHint(false)
+      lastTapRef.current = 0
+      setShowResult(false)
+      setResult(null)
+      setGridMode('grid')
+    } else {
+      // 单击 → 提示
+      lastTapRef.current = now
+      setShowBackHint(true)
+      if (backHintTimerRef.current) clearTimeout(backHintTimerRef.current)
+      backHintTimerRef.current = setTimeout(() => {
+        setShowBackHint(false)
+        lastTapRef.current = 0
+      }, 2000)
+    }
+  }, [])
+
   // 回到顶部
   const scrollRef = useRef<any>(null)
   const codeRefs = useRef<(any | null)[]>([])
@@ -961,6 +987,31 @@ export default function Index() {
   return (
     <View className='h-full relative'>
       {showResult ? renderResult() : renderInput()}
+
+      {/* 左下角双击返回区域（非首页时显示） */}
+      {(gridMode !== 'grid' || showResult) && (
+        <View
+          style={{
+            position: 'fixed', left: 0, bottom: 50,
+            width: '44px', height: '44px', zIndex: 900,
+          }}
+          onClick={handleCornerTap}
+        />
+      )}
+
+      {/* 双击提示弹窗 */}
+      {showBackHint && (
+        <View
+          style={{
+            position: 'fixed', left: '16px', bottom: '110px', zIndex: 901,
+            backgroundColor: 'rgba(0,0,0,0.75)', borderRadius: '8px',
+            padding: '8px 14px',
+          }}
+          onClick={handleCornerTap}
+        >
+          <Text className='block text-xs text-white'>再次点击返回首页</Text>
+        </View>
+      )}
 
       {/* 隐私协议弹窗 */}
       {showPrivacyModal && (
