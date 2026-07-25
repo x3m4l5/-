@@ -120,6 +120,8 @@ export default function DigitalDisk(props: DigitalDiskProps) {
 
         {/* E → G 连线 */}
         <line x1="190" y1="101" x2="216" y2="155" stroke="#8B7355" strokeWidth="2" />
+        {/* F → G 连线 */}
+        <line x1="190" y1="219" x2="216" y2="175" stroke="#8B7355" strokeWidth="2" />
         <text x="196" y="135" fontSize="8" fill="#E8A87C" fontWeight="700"
           className={tap ? 'dd-tap' : ''} onClick={() => hit(efg)}>{efg}</text>
 
