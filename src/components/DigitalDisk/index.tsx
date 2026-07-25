@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useRef, useCallback } from 'react'
 import { View, Text } from '@tarojs/components'
 import { calcDiskValues, type DiskValues } from './calc'
 import './index.scss'
@@ -20,6 +20,65 @@ export default function DigitalDisk(props: DigitalDiskProps) {
   const v: DiskValues = calcDiskValues(a, b, c, d)
   const tap = !!onCodeClick && !readOnly
   const hit = (code: string) => { if (tap) onCodeClick!(code) }
+
+  // Pinch-to-zoom state
+  const [scale, setScale] = useState(1)
+  const [translateX, setTranslateX] = useState(0)
+  const [translateY, setTranslateY] = useState(0)
+  const touchRef = useRef({ dist: 0, cx: 0, cy: 0, tx: 0, ty: 0, s: 1 })
+
+  const getDist = (t0: { clientX: number; clientY: number }, t1: { clientX: number; clientY: number }) =>
+    Math.sqrt((t0.clientX - t1.clientX) ** 2 + (t0.clientY - t1.clientY) ** 2)
+
+  const handleTouchStart = useCallback((e: any) => {
+    if (e.touches.length === 2) {
+      const [t0, t1] = e.touches
+      touchRef.current = {
+        dist: getDist(t0, t1),
+        cx: (t0.clientX + t1.clientX) / 2,
+        cy: (t0.clientY + t1.clientY) / 2,
+        tx: translateX,
+        ty: translateY,
+        s: scale,
+      }
+    }
+  }, [translateX, translateY, scale])
+
+  const handleTouchMove = useCallback((e: any) => {
+    if (e.touches.length === 2) {
+      const [t0, t1] = e.touches
+      const newDist = getDist(t0, t1)
+      const newCx = (t0.clientX + t1.clientX) / 2
+      const newCy = (t0.clientY + t1.clientY) / 2
+      const { dist, cx, cy, tx, ty, s } = touchRef.current
+
+      // Scale
+      const newScale = Math.min(4, Math.max(1, s * (newDist / dist)))
+      setScale(newScale)
+
+      // Pan (only when zoomed)
+      if (newScale > 1) {
+        setTranslateX(tx + (newCx - cx))
+        setTranslateY(ty + (newCy - cy))
+      }
+    }
+  }, [])
+
+  const handleTouchEnd = useCallback(() => {
+    // Snap back to 1 if close to 1
+    if (scale < 1.15) {
+      setScale(1)
+      setTranslateX(0)
+      setTranslateY(0)
+    }
+  }, [scale])
+
+  const closeOverlay = useCallback(() => {
+    setEnlarged(false)
+    setScale(1)
+    setTranslateX(0)
+    setTranslateY(0)
+  }, [])
 
   const abe = `${v.a}${v.b}${v.e}`, cdf = `${v.c}${v.d}${v.f}`, efg = `${v.e}${v.f}${v.g}`
   const aeh = `${v.a}${v.e}${v.h}`, bei = `${v.b}${v.e}${v.i}`, hij = `${v.h}${v.i}${v.j}`
@@ -253,13 +312,34 @@ export default function DigitalDisk(props: DigitalDiskProps) {
             backgroundColor: 'rgba(0,0,0,0.85)', zIndex: 9999,
             display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
           }}
-          onClick={() => setEnlarged(false)}
+          onClick={closeOverlay}
         >
-          <View className="dd-overlay-close" onClick={() => setEnlarged(false)}>
+          <View className="dd-overlay-close" onClick={closeOverlay}>
             <Text className="block text-white text-sm">关闭</Text>
           </View>
-          <View className="dd-overlay-content" onClick={(e) => e.stopPropagation()}>
-            {renderSvg('_lg')}
+          {scale > 1 && (
+            <View className="dd-overlay-reset" onClick={(e) => { e.stopPropagation(); setScale(1); setTranslateX(0); setTranslateY(0) }}>
+              <Text className="block text-white text-xs">还原</Text>
+            </View>
+          )}
+          <View
+            className="dd-overlay-content"
+            onClick={(e) => e.stopPropagation()}
+            onTouchStart={handleTouchStart}
+            onTouchMove={handleTouchMove}
+            onTouchEnd={handleTouchEnd}
+          >
+            <View style={{
+              transform: `scale(${scale}) translate(${translateX / scale}px, ${translateY / scale}px)`,
+              transformOrigin: 'center center',
+            }}>
+              {renderSvg('_lg')}
+            </View>
+          </View>
+          <View className="dd-overlay-hint">
+            <Text className="block text-xs" style={{ color: 'rgba(255,255,255,0.5)' }}>
+              双指缩放 · 双指拖拽
+            </Text>
           </View>
         </View>
       )}

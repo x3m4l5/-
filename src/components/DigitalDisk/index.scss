@@ -67,13 +67,32 @@
   z-index: 10;
 }
 
+.dd-overlay-reset {
+  position: absolute;
+  top: 60rpx;
+  left: 30rpx;
+  padding: 12rpx 28rpx;
+  background: rgba(255, 255, 255, 0.2);
+  border-radius: 30rpx;
+  z-index: 10;
+}
+
 .dd-overlay-content {
   width: 92vw;
-  overflow: auto;
+  overflow: hidden;
+  touch-action: none;
 }
 
 .dd-overlay-content .dd-svg {
   width: 100%;
   height: auto;
   min-width: unset;
+}
+
+.dd-overlay-hint {
+  position: absolute;
+  bottom: 60rpx;
+  left: 0;
+  right: 0;
+  text-align: center;
 }
