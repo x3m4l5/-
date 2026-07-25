@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { View, Text } from '@tarojs/components'
 import Taro from '@tarojs/taro'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
@@ -12,6 +12,7 @@ import {
   FileText,
   Settings,
 } from 'lucide-react-taro'
+import { getOpenid } from '@/utils/cloud'
 
 interface MenuItem {
   icon: React.ReactNode
@@ -20,28 +21,53 @@ interface MenuItem {
 }
 
 export default function ProfilePage() {
-  const [nickName] = useState('')
+  const [isLoggedIn, setIsLoggedIn] = useState(false)
+  const [openId, setOpenId] = useState('')
+
+  useEffect(() => {
+    // 检查登录状态
+    const checkLoginStatus = () => {
+      const cachedOpenId = getOpenid()
+      if (cachedOpenId) {
+        setIsLoggedIn(true)
+        setOpenId(cachedOpenId)
+      }
+    }
+    checkLoginStatus()
+  }, [])
 
   const menuItems: MenuItem[] = [
     {
       icon: <CreditCard size={20} color="#8B7355" />,
       label: '付费记录',
       onClick: () => {
-        Taro.showToast({ title: '功能开发中', icon: 'none' })
+        Taro.navigateTo({ url: '/pages/history/index' })
       },
     },
     {
       icon: <Headphones size={20} color="#8B7355" />,
       label: '联系客服',
       onClick: () => {
-        Taro.showToast({ title: '功能开发中', icon: 'none' })
+        // 使用微信客服功能（需要在小程序后台配置客服）
+        // 如果没有配置客服，显示联系方式
+        Taro.showModal({
+          title: '联系客服',
+          content: '如有问题，请发送邮件至：support@wenying.com',
+          showCancel: false,
+          confirmText: '知道了',
+        })
       },
     },
     {
       icon: <Info size={20} color="#8B7355" />,
       label: '关于我们',
       onClick: () => {
-        Taro.showToast({ title: '功能开发中', icon: 'none' })
+        Taro.showModal({
+          title: '关于文影数理盘',
+          content: '文影数理盘 v1.0.0\n\n融汇东方易经卦象与现代数理，为您提供专业的生辰解读与成长方案。',
+          showCancel: false,
+          confirmText: '知道了',
+        })
       },
     },
     {
@@ -76,17 +102,17 @@ export default function ProfilePage() {
       >
         <Avatar className='w-20 h-20 mb-3'>
           <AvatarFallback className='bg-[#F5F5F5] text-[#999999] text-2xl'>
-            U
+            {isLoggedIn ? 'U' : '?'}
           </AvatarFallback>
         </Avatar>
-        <Text
-          className='block text-base font-bold text-[#1A1A1A]'
-          onClick={() => {
-            Taro.showToast({ title: '功能开发中', icon: 'none' })
-          }}
-        >
-          {nickName || '点击登录'}
+        <Text className='block text-base font-bold text-[#1A1A1A]'>
+          {isLoggedIn ? '已登录' : '未登录'}
         </Text>
+        {isLoggedIn && openId && (
+          <Text className='block text-xs text-[#999999] mt-1'>
+            ID: {openId.slice(0, 8)}...
+          </Text>
+        )}
       </View>
 
       {/* 功能列表 */}
