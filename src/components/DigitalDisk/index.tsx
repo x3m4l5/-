@@ -59,9 +59,6 @@ export default function DigitalDisk(props: DigitalDiskProps) {
 
         {/* ===== HIJ 横排（括号外上方）===== */}
         <text x="155" y="10" fontSize="9" fill="#4a9b5f" fontWeight="700">青年 / 工作和朋友</text>
-        <path d="M 125,60 L 125,34 L 168,26" stroke="#6BC78F" strokeWidth="1" strokeDasharray="2,2" fill="none" />
-        <path d="M 176,60 L 176,40 L 204,26" stroke="#6BC78F" strokeWidth="1" strokeDasharray="2,2" fill="none" />
-
         <rect x="155" y="16" width="26" height="22" rx="5" fill="#d4f0dd" stroke="#6BC78F" strokeWidth="1.5"
           className={tap ? 'dd-tap' : ''} onClick={() => hit(aeh)} />
         <text x="168" y="31" fontSize="13" fill="#4a9b5f" fontWeight="800" textAnchor="middle">{v.h}</text>
@@ -77,7 +74,6 @@ export default function DigitalDisk(props: DigitalDiskProps) {
         <text x="240" y="31" fontSize="13" fill="#4a9b5f" fontWeight="800" textAnchor="middle">{v.j}</text>
         <text x="262" y="14" fontSize="8" fill="#4a9b5f" fontWeight="700">J</text>
 
-        <path d="M 181,27 L 204,27 L 227,27" stroke="#6BC78F" strokeWidth="1" fill="none" strokeDasharray="1,1" />
         <text x="188" y="44" fontSize="7" fill="#4a9b5f" fontWeight="600">{aeh} {bei} {hij}</text>
 
         {/* ===== 日期 → A ===== */}
@@ -204,9 +200,6 @@ export default function DigitalDisk(props: DigitalDiskProps) {
         <text x="192" y="202" fontSize="8" fill="#8B7355" fontWeight="700">F</text>
 
         {/* ===== KLM 横排（括号外下方）===== */}
-        <path d="M 125,211 L 125,300 L 168,308" stroke="#B8860B" strokeWidth="1" strokeDasharray="2,2" fill="none" />
-        <path d="M 176,228 L 176,285 L 204,308" stroke="#B8860B" strokeWidth="1" strokeDasharray="2,2" fill="none" />
-
         <text x="155" y="334" fontSize="9" fill="#8B7355" fontWeight="700">晚年 / 家庭</text>
 
         <rect x="155" y="298" width="26" height="22" rx="5" fill="#f0e6d0" stroke="#B8860B" strokeWidth="1.5"
@@ -224,7 +217,6 @@ export default function DigitalDisk(props: DigitalDiskProps) {
         <text x="240" y="313" fontSize="13" fill="#8B7355" fontWeight="800" textAnchor="middle">{v.m}</text>
         <text x="262" y="296" fontSize="8" fill="#B8860B" fontWeight="700">M</text>
 
-        <path d="M 181,309 L 204,309 L 227,309" stroke="#B8860B" strokeWidth="1" fill="none" strokeDasharray="1,1" />
         <text x="188" y="326" fontSize="7" fill="#B8860B" fontWeight="600">{cfk} {dfl} {klm}</text>
       </svg>
 
