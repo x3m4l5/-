@@ -482,7 +482,7 @@ export function getBloodRelativeNumbers(dayMaster: number, gender: string): Bloo
 const SHISHEN_TO_BLOOD: Record<string, { male: string[]; female: string[] }> = {
   '正印': { male: ['妈妈'], female: ['妈妈'] },
   '偏印': { male: ['继母', '养母', '干妈', '爷爷', '舅舅'], female: ['继母', '养母', '干妈', '爷爷', '舅舅'] },
-  '七杀': { male: ['女儿', '外婆'], female: ['儿子', '外婆'] },
+  '七杀': { male: ['外婆'], female: ['外婆'] },
   '偏财': { male: ['爸爸', '叔叔/伯伯'], female: ['爸爸', '叔叔/伯伯'] },
   '伤官': { male: ['奶奶', '女儿', '外公'], female: ['奶奶', '儿子', '外公'] },
   '正财': { male: ['妻子', '姑姑'], female: ['姑姑'] },
