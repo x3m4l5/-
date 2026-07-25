@@ -99,9 +99,25 @@ export default function Index() {
   const lastTapRef = useRef(0)
   const [showBackHint, setShowBackHint] = useState(false)
   const backHintTimerRef = useRef<any>(null)
+  const touchStartRef = useRef({ x: 0, y: 0 })
 
-  const handleCornerTap = useCallback((e?: any) => {
-    if (e) { e.stopPropagation() && e.preventDefault?.() }
+  const handlePageTouchStart = useCallback((e: any) => {
+    const t = e.touches?.[0]
+    if (t) touchStartRef.current = { x: t.clientX, y: t.clientY }
+  }, [])
+
+  const handlePageTouchEnd = useCallback((e: any) => {
+    // 只在左下角区域触发（左80px × 底部80px）
+    const t = e.changedTouches?.[0]
+    if (!t) return
+    const sysInfo = Taro.getSystemInfoSync()
+    const screenH = sysInfo.windowHeight || 667
+    const inCorner = t.clientX < 80 && t.clientY > screenH - 80
+    // 触摸起点也要在左下角附近（排除滑动误触）
+    const start = touchStartRef.current
+    const startInCorner = start.x < 100 && start.y > screenH - 100
+    if (!inCorner || !startInCorner) return
+
     const now = Date.now()
     if (now - lastTapRef.current < 800) {
       // 双击 → 返回首页
@@ -986,31 +1002,19 @@ export default function Index() {
   }
 
   return (
-    <View className='h-full relative'>
+    <View
+      className='h-full relative'
+      onTouchStart={handlePageTouchStart}
+      onTouchEnd={handlePageTouchEnd}
+    >
       {showResult ? renderResult() : renderInput()}
 
-      {/* 左下角双击返回区域（非首页时显示） */}
-      {(gridMode !== 'grid' || showResult) && (
-        <View
-          style={{
-            position: 'fixed', left: 0, bottom: 60,
-            width: '60px', height: '60px', zIndex: 900,
-          }}
-          onTouchEnd={handleCornerTap}
-        />
-      )}
-
-      {/* 双击提示弹窗 */}
+      {/* 左下角双击提示气泡 */}
       {showBackHint && (
-        <View
-          style={{
-            position: 'fixed', left: '16px', bottom: '130px', zIndex: 901,
-            backgroundColor: 'rgba(0,0,0,0.75)', borderRadius: '8px',
-            padding: '8px 14px',
-          }}
-          onTouchEnd={handleCornerTap}
-        >
-          <Text className='block text-xs text-white'>再次点击返回首页</Text>
+        <View style={{ position: 'fixed', left: 0, bottom: 70, zIndex: 9999 }}>
+          <View className='bg-black/80 rounded-r-lg px-3 py-2'>
+            <Text className='text-white text-xs'>再次点击返回首页</Text>
+          </View>
         </View>
       )}
 
