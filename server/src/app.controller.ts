@@ -36,4 +36,17 @@ export class AppController {
     const stream = fs.createReadStream(filePath);
     stream.pipe(res);
   }
+
+  @Get('download/digital-disk.zip')
+  downloadDigitalDisk(@Res() res: Response) {
+    const filePath = path.resolve('/tmp/digital-disk.zip');
+    if (!fs.existsSync(filePath)) {
+      res.status(404).json({ error: 'File not found' });
+      return;
+    }
+    res.setHeader('Content-Type', 'application/zip');
+    res.setHeader('Content-Disposition', 'attachment; filename="digital-disk.zip"');
+    const stream = fs.createReadStream(filePath);
+    stream.pipe(res);
+  }
 }
