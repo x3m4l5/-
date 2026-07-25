@@ -64,10 +64,36 @@ export default function Index() {
 
   // 功能介绍弹窗
   const [showIntroModal, setShowIntroModal] = useState(false)
+  // 教育方案介绍弹窗
+  const [showEduIntroModal, setShowEduIntroModal] = useState(false)
   // 退出确认弹窗
   const [showExitConfirm, setShowExitConfirm] = useState(false)
   // 隐私协议弹窗
   const [showPrivacyModal, setShowPrivacyModal] = useState(false)
+
+  // "不再提示" 辅助函数
+  const getToday = () => new Date().toISOString().slice(0, 10)
+  const shouldShow = (key: string) => {
+    try {
+      const val = Taro.getStorageSync(key)
+      if (val === 'forever') return false
+      if (val === getToday()) return false
+    } catch (_e) { /* ignore */ }
+    return true
+  }
+  const dismissIntro = (key: string, noToday: boolean, noForever: boolean) => {
+    try {
+      if (noForever) Taro.setStorageSync(key, 'forever')
+      else if (noToday) Taro.setStorageSync(key, getToday())
+      else Taro.removeStorageSync(key)
+    } catch (_e) { /* ignore */ }
+  }
+
+  // 介绍弹窗勾选状态
+  const [introNoToday, setIntroNoToday] = useState(false)
+  const [introNoForever, setIntroNoForever] = useState(false)
+  const [eduIntroNoToday, setEduIntroNoToday] = useState(false)
+  const [eduIntroNoForever, setEduIntroNoForever] = useState(false)
 
   // 回到顶部
   const scrollRef = useRef<any>(null)
@@ -88,7 +114,9 @@ export default function Index() {
       setShowPrivacyModal(true)
     } else {
       setShowPrivacyModal(false)
-      setShowIntroModal(true)
+      if (shouldShow('app_intro_dismissed')) {
+        setShowIntroModal(true)
+      }
     }
   })
 
@@ -321,7 +349,12 @@ export default function Index() {
                   key={item.mode}
                   className='flex-1 flex flex-col items-center active:opacity-80'
                   style={{ transition: 'transform 0.2s' }}
-                  onClick={() => setGridMode(item.mode)}
+                  onClick={() => {
+                    if (item.mode === 'education' && shouldShow('edu_intro_dismissed')) {
+                      setShowEduIntroModal(true)
+                    }
+                    setGridMode(item.mode)
+                  }}
                 >
                   {/* 图标色块 */}
                   <View
@@ -1015,34 +1048,122 @@ export default function Index() {
               </Text>
 
               <ScrollView scrollY style={{ maxHeight: '50vh' }}>
-                <Text className='block text-sm text-[#666666] leading-relaxed mb-4'>
-                  文影数理盘是一种性格分析工具，通过出生数字、手机号、姓名等信息，解读你的性格特征与天赋潜能。
+                <Text className='block text-sm text-[#666666] leading-relaxed mb-3'>
+                  文影数理盘融汇东方易经卦象、传统命理智慧，结合西方数字心理学体系，搭建一套立体的人性解读工具。
                 </Text>
-
-                <View className='mb-3'>
-                  {[
-                    { emoji: '📅', name: '生日数理盘', desc: '输入出生日期，解析性格特征与天赋潜能', bg: '#FFF0EC' },
-                    { emoji: '📱', name: '手机号后四位', desc: '输入手机号后四位，解读隐藏的性格特质', bg: '#EDF4FC' },
-                    { emoji: '✏️', name: '姓名解读', desc: '输入姓名，分析名字蕴含的性格特质和人生能量', bg: '#F3EEFA' },
-                    { emoji: '📚', name: '文影生辰专属成长方案', desc: '输入孩子出生日期，生成个性化成长方案', bg: '#E8F5EE' },
-                  ].map((item) => (
-                    <View key={item.name} className='flex items-start gap-3 rounded-2xl p-3 mb-2' style={{ backgroundColor: item.bg }}>
-                      <Text className='block text-2xl'>{item.emoji}</Text>
-                      <View className='flex-1'>
-                        <Text className='block text-sm font-bold text-[#1A1A1A]'>{item.name}</Text>
-                        <Text className='block text-xs text-[#666666] mt-1'>{item.desc}</Text>
-                      </View>
-                    </View>
-                  ))}
-                </View>
+                <Text className='block text-sm text-[#666666] leading-relaxed mb-3'>
+                  系统支持多元信息录入分析：输入出生年月日，即可解析先天性格特质、成长发展轨迹；核心功能文影生辰专属教育方案，专为亲子教育打造，依据先天特质梳理孩子性格特点、发掘天赋优势，规划学习培养方向、长远事业发展，梳理一生成长课题，实现因材施教。
+                </Text>
+                <Text className='block text-sm text-[#666666] leading-relaxed mb-3'>
+                  同时支持手机号码录入解析性格特征，多维度参考，读懂内在思维模式。
+                </Text>
+                <Text className='block text-sm text-[#666666] leading-relaxed mb-4'>
+                  区别于单一理论体系，文影数理盘融合中西理论，跳出片面解读，清晰看见先天潜能与性格短板，为家庭教育、个人成长提供清晰可行的参考方向。
+                </Text>
               </ScrollView>
             </View>
 
-            <View className='px-6 pb-6 pt-2'>
+            <View className='px-6 pb-3'>
+              <View className='flex items-center gap-2 mb-2' onClick={() => { setIntroNoToday(!introNoToday); if (!introNoToday) setIntroNoForever(false) }}>
+                <View className='flex items-center justify-center' style={{ width: '18px', height: '18px', borderRadius: '4px', border: introNoToday ? 'none' : '1.5px solid #C4A882', backgroundColor: introNoToday ? '#8B7355' : 'transparent' }}>
+                  {introNoToday && <Text className='block text-white text-xs'>✓</Text>}
+                </View>
+                <Text className='block text-xs text-[#666666]'>当天不再提示</Text>
+              </View>
+              <View className='flex items-center gap-2 mb-3' onClick={() => { setIntroNoForever(!introNoForever); if (!introNoForever) setIntroNoToday(false) }}>
+                <View className='flex items-center justify-center' style={{ width: '18px', height: '18px', borderRadius: '4px', border: introNoForever ? 'none' : '1.5px solid #C4A882', backgroundColor: introNoForever ? '#8B7355' : 'transparent' }}>
+                  {introNoForever && <Text className='block text-white text-xs'>✓</Text>}
+                </View>
+                <Text className='block text-xs text-[#666666]'>以后不再提示</Text>
+              </View>
+            </View>
+
+            <View className='px-6 pb-6 pt-1'>
               <Button
                 className='w-full text-white font-bold py-3 rounded-3xl text-base'
                 style={{ backgroundColor: '#8B7355' }}
-                onClick={() => setShowIntroModal(false)}
+                onClick={() => {
+                  dismissIntro('app_intro_dismissed', introNoToday, introNoForever)
+                  setShowIntroModal(false)
+                  setIntroNoToday(false)
+                  setIntroNoForever(false)
+                }}
+              >
+                我知道了
+              </Button>
+            </View>
+          </View>
+        </View>
+      )}
+
+      {/* 教育方案介绍弹窗 */}
+      {showEduIntroModal && (
+        <View
+          className='fixed inset-0 flex items-center justify-center z-[999]'
+          style={{ backgroundColor: 'rgba(0,0,0,0.6)' }}
+        >
+          <View
+            className='bg-white mx-6 w-full max-w-sm overflow-hidden'
+            style={{ borderRadius: '16px', maxHeight: '80vh' }}
+          >
+            <View className='px-6 py-5'>
+              <Text className='block text-lg font-bold text-[#1A1A1A] text-center mb-1'>
+                文影生辰专属成长方案
+              </Text>
+              <Text className='block text-xs text-[#999999] text-center mb-4'>
+                因材施教，读懂孩子本身
+              </Text>
+
+              <ScrollView scrollY style={{ maxHeight: '50vh' }}>
+                <Text className='block text-sm text-[#666666] leading-relaxed mb-3'>
+                  教育的核心，始于读懂孩子本身。每个孩子的天性独一无二，照搬大众化养育模式，极易错失培养时机、造成亲子隔阂。本文影数字盘，只需录入孩子出生年月日，依托专属数理体系完成深度拆解，围绕五大核心维度定制全套个性化教育方案。
+                </Text>
+                <Text className='block text-sm text-[#666666] leading-relaxed mb-1'>
+                  一、剖析整体性格特点，摸清内在处事模式与情绪特质；
+                </Text>
+                <Text className='block text-sm text-[#666666] leading-relaxed mb-1'>
+                  二、锁定核心天赋优势，明确孩子与生俱来的擅长领域；
+                </Text>
+                <Text className='block text-sm text-[#666666] leading-relaxed mb-1'>
+                  三、制定专属学习规划与落地培养方式，适配自身特质高效提升；
+                </Text>
+                <Text className='block text-sm text-[#666666] leading-relaxed mb-1'>
+                  四、提前铺垫长期事业发展方向，做好成长长线布局；
+                </Text>
+                <Text className='block text-sm text-[#666666] leading-relaxed mb-3'>
+                  五、梳理阶段性成长课题，提前规避性格短板与成长隐患。
+                </Text>
+                <Text className='block text-sm text-[#666666] leading-relaxed mb-4'>
+                  全程顺应天性因材施教，告别盲目焦虑式育儿，让家庭教育有据可依、方向清晰，最大化释放孩子潜能，打造贴合个人特质的完整成长路径。
+                </Text>
+              </ScrollView>
+            </View>
+
+            <View className='px-6 pb-3'>
+              <View className='flex items-center gap-2 mb-2' onClick={() => { setEduIntroNoToday(!eduIntroNoToday); if (!eduIntroNoToday) setEduIntroNoForever(false) }}>
+                <View className='flex items-center justify-center' style={{ width: '18px', height: '18px', borderRadius: '4px', border: eduIntroNoToday ? 'none' : '1.5px solid #C4A882', backgroundColor: eduIntroNoToday ? '#8B7355' : 'transparent' }}>
+                  {eduIntroNoToday && <Text className='block text-white text-xs'>✓</Text>}
+                </View>
+                <Text className='block text-xs text-[#666666]'>当天不再提示</Text>
+              </View>
+              <View className='flex items-center gap-2 mb-3' onClick={() => { setEduIntroNoForever(!eduIntroNoForever); if (!eduIntroNoForever) setEduIntroNoToday(false) }}>
+                <View className='flex items-center justify-center' style={{ width: '18px', height: '18px', borderRadius: '4px', border: eduIntroNoForever ? 'none' : '1.5px solid #C4A882', backgroundColor: eduIntroNoForever ? '#8B7355' : 'transparent' }}>
+                  {eduIntroNoForever && <Text className='block text-white text-xs'>✓</Text>}
+                </View>
+                <Text className='block text-xs text-[#666666]'>以后不再提示</Text>
+              </View>
+            </View>
+
+            <View className='px-6 pb-6 pt-1'>
+              <Button
+                className='w-full text-white font-bold py-3 rounded-3xl text-base'
+                style={{ backgroundColor: '#6BC78F' }}
+                onClick={() => {
+                  dismissIntro('edu_intro_dismissed', eduIntroNoToday, eduIntroNoForever)
+                  setShowEduIntroModal(false)
+                  setEduIntroNoToday(false)
+                  setEduIntroNoForever(false)
+                }}
               >
                 我知道了
               </Button>
