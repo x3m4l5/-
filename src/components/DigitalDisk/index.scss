@@ -22,6 +22,13 @@
   opacity: 0.6;
 }
 
+/* 放大提示 */
+.dd-zoom-btn {
+  display: flex;
+  justify-content: flex-end;
+  padding: 0 8rpx 4rpx;
+}
+
 /* Legend */
 .dd-legend {
   display: flex;
@@ -47,4 +54,26 @@
 .dd-legend-text {
   font-size: 20rpx;
   color: #8B7355;
+}
+
+/* 全屏放大弹层 */
+.dd-overlay-close {
+  position: absolute;
+  top: 60rpx;
+  right: 30rpx;
+  padding: 12rpx 28rpx;
+  background: rgba(255, 255, 255, 0.2);
+  border-radius: 30rpx;
+  z-index: 10;
+}
+
+.dd-overlay-content {
+  width: 92vw;
+  overflow: auto;
+}
+
+.dd-overlay-content .dd-svg {
+  width: 100%;
+  height: auto;
+  min-width: unset;
 }
