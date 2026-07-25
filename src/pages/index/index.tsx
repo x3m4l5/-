@@ -20,7 +20,7 @@ import {
 import { CHAR_STROKES } from '@/utils/char-strokes'
 import DigitalDisk from '@/components/DigitalDisk'
 import { combinedCodesFull, unionCode81 } from '@/utils/numerology-data'
-import { EDU_KNOWLEDGE } from '@/utils/edu-knowledge'
+import { eduKnowledge } from '@/utils/edu-knowledge'
 import { Clock, ArrowLeft } from 'lucide-react-taro'
 
 type GridMode = 'grid' | 'birthday' | 'phone' | 'name' | 'education'
@@ -617,7 +617,7 @@ export default function Index() {
     const { a, b, c, d, E, F, G } = result
     const efgCode = `${E}${F}${G}`
     const basicInterpretation = combinedCodesFull[efgCode] || unionCode81[efgCode] || '暂无解读'
-    const eduInterpretation = EDU_KNOWLEDGE[efgCode] || '暂无成长方案解读'
+    const eduInterpretation = eduKnowledge[efgCode] || null
 
     return (
       <View style={{ backgroundColor: '#F8F6F0' }}>
@@ -634,8 +634,39 @@ export default function Index() {
               <Text className='block text-sm text-[#666666] leading-relaxed'>{basicInterpretation}</Text>
             ))}
 
-            {renderResultCard('成长方案解读', (
-              <Text className='block text-sm text-[#666666] leading-relaxed'>{eduInterpretation}</Text>
+            {eduInterpretation && renderResultCard('成长方案解读', (
+              <View>
+                {eduInterpretation.personality && (
+                  <View className='mb-3'>
+                    <Text className='block text-sm font-bold text-[#1A1A1A] mb-1'>性格特质</Text>
+                    <Text className='block text-sm text-[#666666] leading-relaxed'>{eduInterpretation.personality}</Text>
+                  </View>
+                )}
+                {eduInterpretation.talents && (
+                  <View className='mb-3'>
+                    <Text className='block text-sm font-bold text-[#1A1A1A] mb-1'>天赋优势</Text>
+                    <Text className='block text-sm text-[#666666] leading-relaxed'>{eduInterpretation.talents}</Text>
+                  </View>
+                )}
+                {eduInterpretation.growth && (
+                  <View className='mb-3'>
+                    <Text className='block text-sm font-bold text-[#1A1A1A] mb-1'>成长短板</Text>
+                    <Text className='block text-sm text-[#666666] leading-relaxed'>{eduInterpretation.growth}</Text>
+                  </View>
+                )}
+                {eduInterpretation.education && (
+                  <View className='mb-3'>
+                    <Text className='block text-sm font-bold text-[#1A1A1A] mb-1'>科学教育建议</Text>
+                    <Text className='block text-sm text-[#666666] leading-relaxed'>{eduInterpretation.education}</Text>
+                  </View>
+                )}
+                {eduInterpretation.career && (
+                  <View className='mb-3'>
+                    <Text className='block text-sm font-bold text-[#1A1A1A] mb-1'>优势培养方向</Text>
+                    <Text className='block text-sm text-[#666666] leading-relaxed'>{eduInterpretation.career}</Text>
+                  </View>
+                )}
+              </View>
             ))}
 
             {showScrollTop && (
