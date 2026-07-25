@@ -78,8 +78,8 @@ export default function HistoryDetailPage() {
         </Card>
 
         {/* 数理盘 */}
-        {r.a != null && r.b != null && r.c != null && r.d != null && (
-          <DigitalDisk a={r.a} b={r.b} c={r.c} d={r.d} readOnly />
+        {r.A != null && r.B != null && r.C != null && r.D != null && (
+          <DigitalDisk a={r.A} b={r.B} c={r.C} d={r.D} readOnly />
         )}
 
         {/* 12组联合码 */}

@@ -614,7 +614,7 @@ export default function Index() {
   // 教育方案结果
   function renderEducationResult() {
     if (!result) return null
-    const { a, b, c, d, E, F, G } = result
+    const { A, B, C, D, E, F, G } = result
     const efgCode = `${E}${F}${G}`
     const basicInterpretation = combinedCodesFull[efgCode] || unionCode81[efgCode] || '暂无解读'
     const eduInterpretation = eduKnowledge[efgCode] || null
@@ -625,12 +625,12 @@ export default function Index() {
         <ScrollView scrollY ref={scrollRef} onScroll={handleScroll} style={{ height: 'calc(100vh - 44px)' }}>
           <View className='px-5 py-5'>
             <DigitalDisk
-              a={a} b={b} c={c} d={d}
+              a={A} b={B} c={C} d={D}
               inputLabels={{ a: '日期', b: '月份', c: '世纪', d: '年代' }}
               onCodeClick={handleEduCodeClick}
             />
 
-            {renderResultCard('基本特征', (
+            {renderResultCard(`主性格联合码 ${efgCode}`, (
               <Text className='block text-sm text-[#666666] leading-relaxed'>{basicInterpretation}</Text>
             ))}
 
