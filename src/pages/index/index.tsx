@@ -268,12 +268,18 @@ export default function Index() {
     }, 800)
   }, [eduYear, eduMonth, eduDay, eduGender, startProgress, finishProgress, saveHistory])
 
-  // 返回输入
+  // 返回：结果页→输入页，输入页→主宫格
   const goBack = useCallback(() => {
-    setShowResult(false)
-    setResult(null)
-    setGridMode('grid')
-  }, [])
+    if (showResult) {
+      // 从结果页回到对应的输入页
+      setShowResult(false)
+      setResult(null)
+      // gridMode 保持当前 inputType 对应的模式，不回 grid
+    } else {
+      // 从输入页回到主宫格
+      setGridMode('grid')
+    }
+  }, [showResult])
 
   // 血亲称谓辅助
   const getBloodLabel = (shiShen: string, g: string): string => {
