@@ -780,30 +780,16 @@ export default function Index() {
                     ['E', E], ['F', F], ['H', H], ['I', I], ['J', J],
                     ['K', K], ['L', L], ['M', M], ['N', N], ['O', O], ['P', P],
                   ]
-                  const shiShenKeywords: Record<string, string> = {
-                    '正印': '慈爱、庇护、教育、依赖、仁慈、保守',
-                    '偏印': '偏门、孤僻、灵感、多变、继母、非传统',
-                    '比肩': '独立、竞争、合作、自我、刚健、同辈',
-                    '劫财': '争夺、破耗、义气、冲动、阳刃、竞争',
-                    '食神': '福寿、温和、艺术、享受、口福、才华',
-                    '伤官': '才华横溢、傲物任性、创新反叛、口舌是非、锋芒毕露',
-                    '正财': '勤俭、稳重、诚信、守财、正业、妻子',
-                    '偏财': '众人之财、横财、慷慨、风流、投机、流动性强',
-                    '正官': '尊贵、地位、官阶、名望、礼教、法律、纪律、秩序',
-                    '七杀': '威权、暴戾、勇猛、激进、破坏、竞争对手',
-                  }
                   return positions.map(([pos, num]) => {
                     const shiShen = getShiShen(dayMaster, num)
                     const bloodLabel = getBloodLabel(shiShen, gender)
-                    const keywords = shiShenKeywords[shiShen] || ''
                     return (
                       <View key={pos} className='mb-3 pb-3 border-b last:border-b-0 last:mb-0 last:pb-0' style={{ borderColor: '#F5F5F5' }}>
-                        <View className='flex items-center gap-2 mb-1 flex-wrap'>
+                        <View className='flex items-center gap-2 flex-wrap'>
                           <Text className='block text-sm font-bold text-[#8B7355]'>位置{pos}={num}</Text>
                           <Text className='block text-sm text-[#9B7ED8]'>→ {shiShen}</Text>
                           {bloodLabel && <Text className='block text-sm text-[#6BC78F]'>→ {bloodLabel}</Text>}
                         </View>
-                        <Text className='block text-xs text-[#999999]'>{keywords}</Text>
                       </View>
                     )
                   })
