@@ -49,17 +49,4 @@ export class AppController {
     const stream = fs.createReadStream(filePath);
     stream.pipe(res);
   }
-
-  @Get('download/dist-latest.zip')
-  downloadDistLatest(@Res() res: Response) {
-    const filePath = path.resolve('/tmp/dist-latest.zip');
-    if (!fs.existsSync(filePath)) {
-      res.status(404).json({ error: 'File not found' });
-      return;
-    }
-    res.setHeader('Content-Type', 'application/zip');
-    res.setHeader('Content-Disposition', 'attachment; filename="dist-latest.zip"');
-    const stream = fs.createReadStream(filePath);
-    stream.pipe(res);
-  }
 }
