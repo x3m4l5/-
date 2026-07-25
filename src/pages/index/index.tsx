@@ -658,7 +658,7 @@ export default function Index() {
     const isBirthday = inputType === 'birthday'
 
     const getElement = (n: number) => {
-      const map: Record<number, string> = { 1: '木', 2: '火', 3: '木', 4: '火', 5: '土', 6: '金', 7: '金', 8: '水', 9: '水' }
+      const map: Record<number, string> = { 1: '金', 2: '水', 3: '火', 4: '木', 5: '土', 6: '金', 7: '水', 8: '火', 9: '木', 0: '土' }
       return map[n] || '土'
     }
     const getYinYang = (n: number) => n % 2 === 0 ? '阴' : '阳'
@@ -816,11 +816,11 @@ export default function Index() {
               <View>
                 {(() => {
                   const fatherNum = (() => {
-                    for (let i = 1; i <= 9; i++) { if (getShiShen(dayMaster, i) === '偏财') return i }
+                    for (let i = 0; i <= 9; i++) { if (getShiShen(dayMaster, i) === '偏财') return i }
                     return null
                   })()
                   const motherNum = (() => {
-                    for (let i = 1; i <= 9; i++) { if (getShiShen(dayMaster, i) === '正印') return i }
+                    for (let i = 0; i <= 9; i++) { if (getShiShen(dayMaster, i) === '正印') return i }
                     return null
                   })()
                   const getShiShenFrom = (dm: number, target: number) => getShiShen(dm, target)
@@ -828,16 +828,16 @@ export default function Index() {
                   const fatherChain: { relative: string; number: number; shiShen: string }[] = []
                   if (fatherNum !== null) {
                     fatherChain.push({ relative: '爸爸', number: fatherNum, shiShen: getShiShen(dayMaster, fatherNum) })
-                    for (let i = 1; i <= 9; i++) {
+                    for (let i = 0; i <= 9; i++) {
                       if (getShiShenFrom(fatherNum, i) === '偏财') { fatherChain.push({ relative: '爷爷', number: i, shiShen: getShiShen(dayMaster, i) }); break }
                     }
-                    for (let i = 1; i <= 9; i++) {
+                    for (let i = 0; i <= 9; i++) {
                       if (getShiShenFrom(fatherNum, i) === '正印') { fatherChain.push({ relative: '奶奶', number: i, shiShen: getShiShen(dayMaster, i) }); break }
                     }
-                    for (let i = 1; i <= 9; i++) {
+                    for (let i = 0; i <= 9; i++) {
                       if (i !== fatherNum && getShiShenFrom(fatherNum, i) === '比肩') { fatherChain.push({ relative: '叔叔/伯伯', number: i, shiShen: getShiShen(dayMaster, i) }); break }
                     }
-                    for (let i = 1; i <= 9; i++) {
+                    for (let i = 0; i <= 9; i++) {
                       if (i !== fatherNum && getShiShenFrom(fatherNum, i) === '劫财') { fatherChain.push({ relative: '姑姑', number: i, shiShen: getShiShen(dayMaster, i) }); break }
                     }
                   }
@@ -845,16 +845,16 @@ export default function Index() {
                   const motherChain: { relative: string; number: number; shiShen: string }[] = []
                   if (motherNum !== null) {
                     motherChain.push({ relative: '妈妈', number: motherNum, shiShen: getShiShen(dayMaster, motherNum) })
-                    for (let i = 1; i <= 9; i++) {
+                    for (let i = 0; i <= 9; i++) {
                       if (getShiShenFrom(motherNum, i) === '正印') { motherChain.push({ relative: '外婆', number: i, shiShen: getShiShen(dayMaster, i) }); break }
                     }
-                    for (let i = 1; i <= 9; i++) {
+                    for (let i = 0; i <= 9; i++) {
                       if (getShiShenFrom(motherNum, i) === '偏财') { motherChain.push({ relative: '外公', number: i, shiShen: getShiShen(dayMaster, i) }); break }
                     }
-                    for (let i = 1; i <= 9; i++) {
+                    for (let i = 0; i <= 9; i++) {
                       if (i !== motherNum && getShiShenFrom(motherNum, i) === '劫财') { motherChain.push({ relative: '舅舅', number: i, shiShen: getShiShen(dayMaster, i) }); break }
                     }
-                    for (let i = 1; i <= 9; i++) {
+                    for (let i = 0; i <= 9; i++) {
                       if (i !== motherNum && getShiShenFrom(motherNum, i) === '比肩') { motherChain.push({ relative: '姨妈', number: i, shiShen: getShiShen(dayMaster, i) }); break }
                     }
                   }
