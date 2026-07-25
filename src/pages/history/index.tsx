@@ -12,7 +12,8 @@ import {
   DialogFooter,
 } from '@/components/ui/dialog'
 import { getAllRecords, deleteRecord, deleteRecords, clearAllRecords, type HistoryRecord } from '@/utils/history'
-import { Trash2, Clock, ChevronRight } from 'lucide-react-taro'
+import { getHistory, type CloudHistoryRecord } from '@/utils/cloud'
+import { Trash2, Clock, ChevronRight, Cloud } from 'lucide-react-taro'
 
 type FilterType = 'all' | 'birthday' | 'phone' | 'name' | 'education'
 
@@ -43,39 +44,107 @@ function formatTime(timestamp: number): string {
 
 export default function HistoryPage() {
   const [records, setRecords] = useState<HistoryRecord[]>([])
+  const [cloudRecords, setCloudRecords] = useState<CloudHistoryRecord[]>([])
   const [filter, setFilter] = useState<FilterType>('all')
   const [batchMode, setBatchMode] = useState(false)
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
   const [showClearDialog, setShowClearDialog] = useState(false)
   const [showDeleteDialog, setShowDeleteDialog] = useState(false)
+  const [loadingCloud, setLoadingCloud] = useState(false)
 
-  const loadRecords = useCallback(() => {
+  // 加载本地记录
+  const loadLocalRecords = useCallback(() => {
     setRecords(getAllRecords())
   }, [])
 
+  // 加载云端记录（付费记录）
+  const loadCloudRecords = useCallback(async () => {
+    const isWeapp = Taro.getEnv() === Taro.ENV_TYPE.WEAPP
+    if (!isWeapp) return
+
+    setLoadingCloud(true)
+    try {
+      const result = await getHistory(undefined, 1, 100)
+      if (result && result.records) {
+        setCloudRecords(result.records)
+      }
+    } catch (err) {
+      console.error('[History] 加载云端记录失败:', err)
+    } finally {
+      setLoadingCloud(false)
+    }
+  }, [])
+
+  // 合并本地和云端记录
+  const allRecords = useCallback(() => {
+    // 将云端记录转换为本地记录格式
+    const cloudAsLocal: HistoryRecord[] = cloudRecords.map(r => ({
+      id: r._id,
+      timestamp: new Date(r.created_at).getTime(),
+      timeStr: new Date(r.created_at).toLocaleString('zh-CN'),
+      feature_type: r.feature_type,
+      input_data: r.input_data,
+      result_summary: r.result_summary,
+      result: null, // 云端记录不存储完整结果
+      isFromCloud: true,
+      is_paid: r.is_paid,
+    }))
+
+    // 合并并去重（以id为准）
+    const merged = [...cloudAsLocal]
+    const cloudIds = new Set(cloudAsLocal.map(r => r.id))
+    for (const local of records) {
+      if (!cloudIds.has(local.id)) {
+        merged.push(local)
+      }
+    }
+
+    // 按时间倒序排列
+    return merged.sort((a, b) => b.timestamp - a.timestamp)
+  }, [records, cloudRecords])
+
   useDidShow(() => {
-    loadRecords()
+    loadLocalRecords()
+    loadCloudRecords()
   })
 
-  const filteredRecords = filter === 'all' ? records : records.filter(r => r.feature_type === filter)
+  const filteredRecords = filter === 'all' ? allRecords() : allRecords().filter(r => r.feature_type === filter)
 
-  const handleDelete = (id: string) => {
+  const handleDelete = async (id: string, isFromCloud?: boolean) => {
+    if (isFromCloud) {
+      // 删除云端记录（需要云函数支持）
+      // TODO: 实现云端删除云函数
+      Taro.showToast({ title: '云端记录暂不支持删除', icon: 'none' })
+      return
+    }
     deleteRecord(id)
-    loadRecords()
+    loadLocalRecords()
   }
 
-  const handleBatchDelete = () => {
+  const handleBatchDelete = async () => {
     if (selectedIds.size === 0) return
+
+    // 检查是否有云端记录
+    const hasCloud = Array.from(selectedIds).some(id =>
+      cloudRecords.some(r => r._id === id)
+    )
+    if (hasCloud) {
+      Taro.showToast({ title: '云端记录暂不支持批量删除', icon: 'none' })
+      return
+    }
+
     deleteRecords(Array.from(selectedIds))
     setSelectedIds(new Set())
     setBatchMode(false)
-    loadRecords()
+    loadLocalRecords()
   }
 
-  const handleClearAll = () => {
+  const handleClearAll = async () => {
+    // 只清除本地记录，云端记录保留
     clearAllRecords()
-    loadRecords()
+    loadLocalRecords()
     setShowClearDialog(false)
+    Taro.showToast({ title: '本地记录已清空', icon: 'success' })
   }
 
   const toggleSelect = (id: string) => {
@@ -177,7 +246,12 @@ export default function HistoryPage() {
       {/* 记录列表 */}
       <ScrollView scrollY style={{ height: 'calc(100vh - 180px)' }}>
         <View className='px-5 py-3'>
-          {filteredRecords.length === 0 ? (
+          {loadingCloud && cloudRecords.length === 0 ? (
+            <View className='flex flex-col items-center justify-center pt-20'>
+              <Cloud size={48} color='#C4A882' />
+              <Text className='block text-sm text-[#999999] mt-4'>正在加载云端记录...</Text>
+            </View>
+          ) : filteredRecords.length === 0 ? (
             <View className='flex flex-col items-center justify-center pt-20'>
               <Clock size={48} color='#C4A882' />
               <Text className='block text-sm text-[#999999] mt-4'>暂无历史记录</Text>
@@ -215,6 +289,19 @@ export default function HistoryPage() {
                             >
                               <Text className='text-xs' style={{ color: feature.color }}>{feature.text}</Text>
                             </Badge>
+                            {/* 云端记录标识 */}
+                            {(record as any).isFromCloud && (
+                              <View className='flex items-center gap-0.5 px-1.5 py-0.5 rounded-full' style={{ backgroundColor: '#E8F5E9' }}>
+                                <Cloud size={10} color='#4CAF50' />
+                                <Text className='text-xs' style={{ color: '#4CAF50', fontSize: '10px' }}>云端</Text>
+                              </View>
+                            )}
+                            {/* 付费记录标识 */}
+                            {(record as any).is_paid && (
+                              <Badge className='text-xs py-0.5 px-1.5' style={{ backgroundColor: '#FFF3E0', color: '#FF9800' }}>
+                                <Text className='text-xs' style={{ color: '#FF9800', fontSize: '10px' }}>已付费</Text>
+                              </Badge>
+                            )}
                             <Text className='block text-xs text-[#999999]'>
                               {formatTime(record.timestamp)}
                             </Text>
@@ -245,7 +332,7 @@ export default function HistoryPage() {
                             className='flex items-center gap-1 px-2 py-1 rounded-full active:opacity-60'
                             onClick={(e) => {
                               e.stopPropagation()
-                              handleDelete(record.id)
+                              handleDelete(record.id, (record as any).isFromCloud)
                             }}
                           >
                             <Trash2 size={12} color='#ef4444' />
@@ -271,7 +358,7 @@ export default function HistoryPage() {
             </DialogTitle>
           </DialogHeader>
           <Text className='block text-sm text-[#666666] py-2'>
-            确定要清空所有历史记录吗？此操作不可恢复。
+            确定要清空所有本地历史记录吗？云端付费记录将保留。此操作不可恢复。
           </Text>
           <DialogFooter>
             <Button variant='outline' className='border-[#C4A882] text-[#8B7355] rounded-3xl' onClick={() => setShowClearDialog(false)}>

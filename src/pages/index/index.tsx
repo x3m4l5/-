@@ -6,6 +6,7 @@ import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { saveRecord } from '@/utils/history'
+import { saveHistory as saveHistoryToCloud } from '@/utils/cloud'
 import { isPrivacyAgreed, agreePrivacy } from '@/utils/privacy'
 import {
   calculateLifeCode,
@@ -196,7 +197,7 @@ export default function Index() {
     setTimeout(() => { setIsCalculating(false); setProgress(0) }, 300)
   }, [])
 
-  // 保存历史
+  // 保存历史（本地 + 云端）
   const saveHistory = useCallback((type: string, input: string, resultData: any) => {
     const summaryParts: string[] = []
     if (resultData?.codes) {
@@ -208,11 +209,24 @@ export default function Index() {
     if (resultData?.masterNum) {
       summaryParts.push(`主性格: ${resultData.masterNum}`)
     }
+    const summary = summaryParts.join(' | ') || '已解读'
+
+    // 保存到本地存储
     saveRecord({
       feature_type: type as 'birthday' | 'phone' | 'name' | 'education',
       input_data: input,
-      result_summary: summaryParts.join(' | ') || '已解读',
+      result_summary: summary,
       result: resultData,
+    })
+
+    // 同步到云端（付费记录持久化）
+    saveHistoryToCloud({
+      feature_type: type as 'birthday' | 'phone' | 'name' | 'education',
+      input_data: input,
+      result_summary: summary,
+      is_paid: false, // 默认免费，付费后更新为 true
+    }).catch(err => {
+      console.warn('[History] 云端保存失败:', err)
     })
   }, [])
 

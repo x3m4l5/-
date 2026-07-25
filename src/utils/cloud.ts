@@ -83,7 +83,7 @@ export interface HistoryRecord {
   feature_type: FeatureType;
   input_data: string;
   result_summary: string;
-  is_paid: boolean;
+  is_paid?: boolean;
 }
 
 /**
@@ -120,6 +120,8 @@ export interface HistoryQueryResult {
   page: number;
   pageSize: number;
 }
+
+export type CloudHistoryRecord = HistoryRecord & { _id: string; _openid: string; created_at: string };
 
 /**
  * 查询历史记录（通过 getHistory 云函数）
