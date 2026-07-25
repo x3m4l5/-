@@ -18,6 +18,7 @@ import {
   root,
 } from '@/utils/numerology'
 import { CHAR_STROKES } from '@/utils/char-strokes'
+import DigitalDisk from '@/components/DigitalDisk'
 import { combinedCodesFull, unionCode81 } from '@/utils/numerology-data'
 import { EDU_KNOWLEDGE } from '@/utils/edu-knowledge'
 import { Clock, ArrowLeft } from 'lucide-react-taro'
@@ -70,6 +71,7 @@ export default function Index() {
 
   // 回到顶部
   const scrollRef = useRef<any>(null)
+  const codeRefs = useRef<(any | null)[]>([])
   const [showScrollTop, setShowScrollTop] = useState(false)
 
   // 进度条
@@ -599,10 +601,20 @@ export default function Index() {
     )
   }
 
+  // 教育方案联合码点击
+  function handleEduCodeClick(code: string) {
+    if (!result) return
+    const codes = result.codes || []
+    const idx = codes.indexOf(code)
+    if (idx >= 0 && codeRefs.current[idx]) {
+      codeRefs.current[idx].scrollIntoView({ behavior: 'smooth', block: 'start' })
+    }
+  }
+
   // 教育方案结果
   function renderEducationResult() {
     if (!result) return null
-    const { E, F, G } = result
+    const { a, b, c, d, E, F, G } = result
     const efgCode = `${E}${F}${G}`
     const basicInterpretation = combinedCodesFull[efgCode] || unionCode81[efgCode] || '暂无解读'
     const eduInterpretation = EDU_KNOWLEDGE[efgCode] || '暂无成长方案解读'
@@ -612,18 +624,11 @@ export default function Index() {
         {renderNavBar('文影生辰专属成长方案', true)}
         <ScrollView scrollY ref={scrollRef} onScroll={handleScroll} style={{ height: 'calc(100vh - 44px)' }}>
           <View className='px-5 py-5'>
-            {renderResultCard('主性格联合码 EFG', (
-              <View>
-                <View className='flex items-center justify-center gap-4 mb-2'>
-                  <Text className='block text-3xl font-bold text-[#8B7355]'>{E}</Text>
-                  <Text className='block text-3xl font-bold text-[#999999]'>{F}</Text>
-                  <Text className='block text-3xl font-bold text-[#8B7355]'>{G}</Text>
-                </View>
-                <Text className='block text-xs text-[#999999] mt-3 text-center'>
-                  E=root(A+B)={E}, F=root(C+D)={F}, G=root(E+F)={G}
-                </Text>
-              </View>
-            ))}
+            <DigitalDisk
+              a={a} b={b} c={c} d={d}
+              inputLabels={{ a: '日期', b: '月份', c: '世纪', d: '年代' }}
+              onCodeClick={handleEduCodeClick}
+            />
 
             {renderResultCard('基本特征', (
               <Text className='block text-sm text-[#666666] leading-relaxed'>{basicInterpretation}</Text>
@@ -653,24 +658,9 @@ export default function Index() {
     if (!result) return null
     if (inputType === 'education') return renderEducationResult()
 
-    const { A, B, C, D, E, F, G, H, I, J, K, L, M, N, O, P, missingNumbers, codes, baseCodes } = result
+    const { A, B, C, D, E, F, G, H, I, J, K, L, M, N, O, P, codes, baseCodes } = result
     const dayMaster = G
     const isBirthday = inputType === 'birthday'
-
-    const getElement = (n: number) => {
-      const map: Record<number, string> = { 1: '金', 2: '水', 3: '火', 4: '木', 5: '土', 6: '金', 7: '水', 8: '火', 9: '木', 0: '土' }
-      return map[n] || '土'
-    }
-    const getYinYang = (n: number) => n % 2 === 0 ? '阴' : '阳'
-    const fiveElements = getElement(G)
-    const yinYang = getYinYang(G)
-
-    const overviewItems = [
-      { label: '生日', value: isBirthday ? `${year}年${month}月${day}日` : inputType === 'phone' ? `手机后四位 ${phoneDigit}` : `姓名 ${nameInput}` },
-      { label: '主性格', value: `${G} (${yinYang}${fiveElements})` },
-      { label: '七魄', value: `${A} ${B} ${C} ${D} ${E} ${F} ${G}` },
-      { label: '缺数', value: missingNumbers.length > 0 ? missingNumbers.join(', ') : '无缺数' },
-    ]
 
     const positionLabels = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11']
     const titleMap: Record<string, string> = {
@@ -684,20 +674,17 @@ export default function Index() {
         {renderNavBar(titleMap[inputType] || '解读结果', true)}
         <ScrollView scrollY ref={scrollRef} onScroll={handleScroll} style={{ height: 'calc(100vh - 44px)' }}>
           <View className='px-5 py-5'>
-            {/* 命盘概览 */}
-            {renderResultCard('命盘概览', (
-              <View className='flex flex-wrap gap-2'>
-                {overviewItems.map((item) => (
-                  <Badge
-                    key={item.label}
-                    className='text-xs py-1 px-3'
-                    style={{ backgroundColor: '#F5F5F5', color: '#666666' }}
-                  >
-                    <Text className='text-xs' style={{ color: '#666666' }}>{item.label}: {item.value}</Text>
-                  </Badge>
-                ))}
-              </View>
-            ))}
+            {/* 数理盘 */}
+            <DigitalDisk
+              a={A} b={B} c={C} d={D}
+              inputLabels={isBirthday ? { a: '日期', b: '月份', c: '世纪', d: '年代' } : undefined}
+              onCodeClick={(code) => {
+                const idx = codes.indexOf(code)
+                if (idx >= 0 && codeRefs.current[idx]) {
+                  codeRefs.current[idx]?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+                }
+              }}
+            />
 
             {/* 12组联合码 */}
             {renderResultCard('12组联合码', (
@@ -710,7 +697,7 @@ export default function Index() {
                   const shiShen = getShiShen(dayMaster, digit3)
                   const bloodLabel = getBloodLabel(shiShen, gender)
                   return (
-                    <View key={idx} className='mb-4 pb-4 border-b last:border-b-0 last:mb-0 last:pb-0' style={{ borderColor: '#F5F5F5' }}>
+                    <View key={idx} ref={(el) => { codeRefs.current[idx] = el }} className='mb-4 pb-4 border-b last:border-b-0 last:mb-0 last:pb-0' style={{ borderColor: '#F5F5F5' }}>
                       <View className='flex items-center gap-2 mb-2 flex-wrap'>
                         <Text className='block text-base font-bold text-[#8B7355]'>{code}</Text>
                         <Badge className='text-xs' style={{ backgroundColor: '#F5F5F5', color: '#999999' }}>

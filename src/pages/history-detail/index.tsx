@@ -3,6 +3,7 @@ import { View, Text, ScrollView } from '@tarojs/components'
 import Taro, { useRouter } from '@tarojs/taro'
 import { Card, CardContent } from '@/components/ui/card'
 import { Calendar, Phone, User, GraduationCap } from 'lucide-react-taro'
+import DigitalDisk from '@/components/DigitalDisk'
 import type { HistoryRecord } from '@/utils/history'
 
 const FEATURE_ICONS: Record<string, any> = {
@@ -76,42 +77,10 @@ export default function HistoryDetailPage() {
           </CardContent>
         </Card>
 
-        {/* 七魄 */}
-        <Card>
-          <CardContent className='p-4'>
-            <Text className='block text-lg font-bold text-[#8B7355] mb-2'>七魄</Text>
-            <View className='flex flex-wrap gap-2'>
-              {(r.sevenPowers || []).map((n: number, i: number) => (
-                <View key={i} className='w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center'>
-                  <Text className='text-sm font-medium text-gray-700'>{n}</Text>
-                </View>
-              ))}
-            </View>
-          </CardContent>
-        </Card>
-
-        {/* 缺数 */}
-        <Card>
-          <CardContent className='p-4'>
-            <Text className='block text-lg font-bold text-[#8B7355] mb-2'>缺数</Text>
-            <View className='flex flex-wrap gap-2'>
-              {r.missingNums?.length > 0 ? (
-                r.missingNums.map((n: number) => (
-                  <View key={n} className='w-8 h-8 rounded-full bg-red-50 flex items-center justify-center border border-red-200'>
-                    <Text className='text-sm font-medium text-red-600'>{n}</Text>
-                  </View>
-                ))
-              ) : (
-                <Text className='text-sm text-gray-500'>无缺数</Text>
-              )}
-            </View>
-            {r.yinYangRatio && (
-              <Text className='block text-xs text-gray-500 mt-2'>
-                阴阳比例：{r.yinYangRatio}
-              </Text>
-            )}
-          </CardContent>
-        </Card>
+        {/* 数理盘 */}
+        {r.a != null && r.b != null && r.c != null && r.d != null && (
+          <DigitalDisk a={r.a} b={r.b} c={r.c} d={r.d} readOnly />
+        )}
 
         {/* 12组联合码 */}
         {r.unionCodes?.length > 0 && (
