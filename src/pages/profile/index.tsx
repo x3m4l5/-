@@ -48,11 +48,9 @@ export default function ProfilePage() {
       icon: <Headphones size={20} color="#8B7355" />,
       label: '联系客服',
       onClick: () => {
-        // 使用微信客服功能（需要在小程序后台配置客服）
-        // 如果没有配置客服，显示联系方式
         Taro.showModal({
           title: '联系客服',
-          content: '如有问题，请发送邮件至：support@wenying.com',
+          content: '如有问题，请联系：18924741392',
           showCancel: false,
           confirmText: '知道了',
         })
