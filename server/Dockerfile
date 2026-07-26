@@ -4,11 +4,11 @@ FROM node:18-alpine AS builder
 WORKDIR /app
 
 # 复制 package 文件
-COPY package.json pnpm-lock.yaml* ./
+COPY package.json ./
 
 # 安装 pnpm 和依赖
 RUN npm install -g pnpm
-RUN pnpm install --frozen-lockfile
+RUN pnpm install
 
 # 复制源代码
 COPY . .
@@ -24,11 +24,11 @@ WORKDIR /app
 # 安装 pnpm
 RUN npm install -g pnpm
 
-# 复制 package 文件和锁文件
-COPY package.json pnpm-lock.yaml* ./
+# 复制 package 文件
+COPY package.json ./
 
 # 安装生产依赖
-RUN pnpm install --prod --frozen-lockfile
+RUN pnpm install --prod
 
 # 复制构建产物
 COPY --from=builder /app/dist ./dist
@@ -36,8 +36,8 @@ COPY --from=builder /app/dist ./dist
 # 复制证书文件
 COPY certs/ ./certs/
 
-# 暴露端口
-EXPOSE 3000
+# 暴露端口（微信云托管会注入 PORT 环境变量）
+EXPOSE 80
 
 # 启动命令
 CMD ["node", "dist/main.js"]
