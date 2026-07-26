@@ -3,13 +3,13 @@ import * as crypto from 'crypto';
 import * as fs from 'fs';
 import * as path from 'path';
 
-// 微信支付配置（需要替换为实际值）
+// 微信支付配置（从环境变量读取，部署时在云托管控制台配置）
 const WECHAT_PAY_CONFIG = {
-  mchid: '1748196955', // 商户号
-  appid: 'wx59ff44101d3bfb0e', // 小程序 AppID
-  serialNo: '7AC85D5DDD1813F8B66411792E61C711753AE48B', // 证书序列号
-  apiV3Key: 'dongguan9325729wenyinggongzuoshi', // APIv3 密钥
-  notifyUrl: 'https://express-0t0n-287362-8-1456585693.sh.run.tcloudbase.com/api/payment/notify',
+  mchid: process.env.WECHAT_MCHID || '1748196955',
+  appid: process.env.WECHAT_APPID || 'wx59ff44101d3bfb0e',
+  serialNo: process.env.WECHAT_SERIAL_NO || '7AC85D5DDD1813F8B66411792E61C711753AE48B',
+  apiV3Key: process.env.WECHAT_API_V3_KEY || 'dongguan9325729wenyinggongzuoshi',
+  notifyUrl: process.env.WECHAT_NOTIFY_URL || 'https://express-0t0n-287362-8-1456585693.sh.run.tcloudbase.com/api/payment/notify',
 };
 
 // 商品价格配置
