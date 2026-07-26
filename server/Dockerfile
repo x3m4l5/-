@@ -24,11 +24,11 @@ WORKDIR /app
 # 安装 pnpm
 RUN npm install -g pnpm
 
-# 复制 package 文件
-COPY package.json ./
+# 复制 package 文件和锁文件
+COPY package.json pnpm-lock.yaml* ./
 
 # 安装生产依赖
-RUN npm install -g pnpm && pnpm install --prod --frozen-lockfile
+RUN pnpm install --prod --frozen-lockfile
 
 # 复制构建产物
 COPY --from=builder /app/dist ./dist
