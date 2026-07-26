@@ -113,6 +113,28 @@ export default function ProfilePage() {
         )}
       </View>
 
+      {/* 开通会员按钮 */}
+      <View className='px-5 mt-4'>
+        <View
+          className='flex items-center justify-between px-5 py-4 rounded-2xl active:opacity-80'
+          style={{
+            background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+          }}
+          onClick={() => {
+            Taro.navigateTo({ url: '/pages/payment/index' })
+          }}
+        >
+          <View className='flex items-center gap-3'>
+            <CreditCard size={20} color="#FFFFFF" />
+            <Text className='block text-sm font-bold text-white'>开通会员</Text>
+          </View>
+          <View className='flex items-center gap-2'>
+            <Text className='block text-xs text-white/80'>解锁完整功能</Text>
+            <ChevronRight size={16} color="#FFFFFF" />
+          </View>
+        </View>
+      </View>
+
       {/* 功能列表 */}
       <View className='px-5 mt-4'>
         <Card className='shadow-sm' style={{ borderRadius: '16px' }}>

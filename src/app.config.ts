@@ -3,6 +3,7 @@ export default defineAppConfig({
     'pages/index/index',
     'pages/history/index',
     'pages/history-detail/index',
+    'pages/payment/index',
     'pages/terms/index',
     'pages/privacy/index',
     'pages/profile/index',

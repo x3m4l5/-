@@ -1,0 +1,122 @@
+import { Controller, Post, Body, Headers, HttpCode, HttpStatus, Logger } from '@nestjs/common';
+import { PaymentService, ProductType, PRODUCT_PRICES } from './payment.service';
+
+@Controller('payment')
+export class PaymentController {
+  private readonly logger = new Logger(PaymentController.name);
+
+  constructor(private readonly paymentService: PaymentService) {}
+
+  /**
+   * 创建支付订单
+   * POST /api/payment/create-order
+   */
+  @Post('create-order')
+  async createOrder(@Body() body: { openid: string; productType: ProductType }) {
+    const { openid, productType } = body;
+
+    // 验证商品类型
+    if (!PRODUCT_PRICES[productType]) {
+      return {
+        code: 400,
+        msg: 'Invalid product type',
+        data: null,
+      };
+    }
+
+    // 生成订单号：年月日时分秒 + 6位随机数
+    const now = new Date();
+    const dateStr = now.getFullYear().toString() +
+      String(now.getMonth() + 1).padStart(2, '0') +
+      String(now.getDate()).padStart(2, '0') +
+      String(now.getHours()).padStart(2, '0') +
+      String(now.getMinutes()).padStart(2, '0') +
+      String(now.getSeconds()).padStart(2, '0');
+    const randomStr = Math.floor(Math.random() * 1000000).toString().padStart(6, '0');
+    const outTradeNo = `WY${dateStr}${randomStr}`;
+
+    try {
+      const payParams = await this.paymentService.createOrder({
+        openid,
+        productType,
+        outTradeNo,
+      });
+
+      return {
+        code: 200,
+        msg: 'success',
+        data: {
+          outTradeNo,
+          productName: PRODUCT_PRICES[productType].name,
+          price: PRODUCT_PRICES[productType].price / 100, // 转换为元
+          ...payParams,
+        },
+      };
+    } catch (error) {
+      this.logger.error('Create order failed:', error);
+      return {
+        code: 500,
+        msg: error.message || 'Create order failed',
+        data: null,
+      };
+    }
+  }
+
+  /**
+   * 微信支付回调通知
+   * POST /api/payment/notify
+   */
+  @Post('notify')
+  @HttpCode(HttpStatus.OK)
+  async handleNotify(@Headers() headers: any, @Body() body: any) {
+    this.logger.log('Received payment notify:', JSON.stringify(body));
+
+    try {
+      // 验证签名
+      const isValid = this.paymentService.verifyNotifySign(headers, body);
+      if (!isValid) {
+        this.logger.warn('Invalid notify signature');
+        return { code: 'FAIL', message: 'Invalid signature' };
+      }
+
+      // 解密数据
+      const decryptedData = this.paymentService.decryptNotifyData(body.resource);
+      this.logger.log('Decrypted notify data:', JSON.stringify(decryptedData));
+
+      // 处理支付成功逻辑
+      const { out_trade_no, trade_state } = decryptedData;
+      
+      if (trade_state === 'SUCCESS') {
+        // TODO: 更新订单状态为已支付
+        // TODO: 解锁用户权益（会员有效期、解读次数等）
+        this.logger.log(`Payment success for order: ${out_trade_no}`);
+      }
+
+      // 返回成功响应
+      return { code: 'SUCCESS', message: 'OK' };
+    } catch (error) {
+      this.logger.error('Handle notify failed:', error);
+      return { code: 'FAIL', message: error.message };
+    }
+  }
+
+  /**
+   * 查询商品价格（供前端展示）
+   * GET /api/payment/products
+   */
+  @Post('products')
+  async getProducts() {
+    const products = Object.entries(PRODUCT_PRICES).map(([key, value]) => ({
+      type: key,
+      name: value.name,
+      price: value.price / 100, // 转换为元
+      description: value.description,
+    }));
+
+    return {
+      code: 200,
+      msg: 'success',
+      data: products,
+    };
+  }
+}
