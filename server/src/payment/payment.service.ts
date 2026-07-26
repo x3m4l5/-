@@ -1,12 +1,15 @@
 import { Injectable, Logger } from '@nestjs/common';
 import * as crypto from 'crypto';
+import * as fs from 'fs';
+import * as path from 'path';
 
-// 微信支付配置
+// 微信支付配置（需要替换为实际值）
 const WECHAT_PAY_CONFIG = {
   mchid: '1748196955', // 商户号
-  appid: 'wx_appid', // 小程序 AppID（需要替换为实际值）
+  appid: 'YOUR_APPID', // TODO: 替换为小程序 AppID
   serialNo: '7AC85D5DDD1813F8B66411792E61C711753AE48B', // 证书序列号
   apiV3Key: 'dongguan9325729wenyinggongzuoshi', // APIv3 密钥
+  notifyUrl: 'https://YOUR_DOMAIN/api/payment/notify', // TODO: 替换为实际域名
 };
 
 // 商品价格配置
@@ -27,6 +30,19 @@ interface CreateOrderParams {
 @Injectable()
 export class PaymentService {
   private readonly logger = new Logger(PaymentService.name);
+  private privateKey: string;
+
+  constructor() {
+    // 读取商户私钥
+    try {
+      const keyPath = path.join(__dirname, '../../certs/apiclient_key.pem');
+      this.privateKey = fs.readFileSync(keyPath, 'utf8');
+      this.logger.log('商户私钥加载成功');
+    } catch (error) {
+      this.logger.error('加载商户私钥失败', error);
+      this.privateKey = '';
+    }
+  }
 
   /**
    * 创建微信支付订单
@@ -45,7 +61,7 @@ export class PaymentService {
       mchid: WECHAT_PAY_CONFIG.mchid,
       description: product.description,
       out_trade_no: outTradeNo,
-      notify_url: 'https://your-domain.com/api/payment/notify', // 需要替换为实际域名
+      notify_url: WECHAT_PAY_CONFIG.notifyUrl,
       amount: {
         total: product.price,
         currency: 'CNY',
@@ -57,15 +73,8 @@ export class PaymentService {
 
     this.logger.log(`Creating order: ${outTradeNo}, product: ${product.name}, price: ${product.price}`);
 
-    // TODO: 实际调用微信支付 API
-    // 这里需要：
-    // 1. 使用商户私钥签名请求
-    // 2. 调用微信支付下单 API
-    // 3. 返回预支付交易会话标识 prepay_id
-    // 4. 生成前端调起支付所需的签名
-
-    // 模拟返回（实际需要调用微信 API）
-    const prepayId = `wx_prepay_${Date.now()}`;
+    // 调用微信支付下单 API
+    const prepayId = await this.callWechatPayAPI(requestBody);
     
     // 生成前端支付所需签名
     const timestamp = Math.floor(Date.now() / 1000).toString();
@@ -84,61 +93,115 @@ export class PaymentService {
   }
 
   /**
-   * 验证微信支付回调签名
+   * 调用微信支付下单 API
    */
-  verifyNotifySign(headers: any, body: any): boolean {
-    // TODO: 实现签名验证逻辑
-    // 1. 从 headers 获取 Wechatpay-Signature、Wechatpay-Timestamp、Wechatpay-Nonce、Wechatpay-Serial
-    // 2. 使用微信平台证书验证签名
-    // 3. 解密 body 中的 resource 字段获取实际数据
+  private async callWechatPayAPI(requestBody: any): Promise<string> {
+    const url = 'https://api.mch.weixin.qq.com/v3/pay/transactions/jsapi';
+    const bodyStr = JSON.stringify(requestBody);
     
-    this.logger.log('Verifying notify signature...');
-    return true; // 暂时返回 true，实际需要验证
-  }
-
-  /**
-   * 解密回调通知数据
-   */
-  decryptNotifyData(resource: any) {
-    const { algorithm, ciphertext, nonce, associated_data } = resource;
+    // 生成签名
+    const method = 'POST';
+    const urlPath = '/v3/pay/transactions/jsapi';
+    const timestamp = Math.floor(Date.now() / 1000).toString();
+    const nonceStr = this.generateNonceStr();
     
-    // 使用 APIv3 密钥解密
-    const decipher = crypto.createDecipheriv(
-      'aes-256-gcm',
-      WECHAT_PAY_CONFIG.apiV3Key,
-      Buffer.from(nonce)
-    );
-    decipher.setAAD(Buffer.from(associated_data));
+    const signMessage = `${method}\n${urlPath}\n${timestamp}\n${nonceStr}\n${bodyStr}\n`;
+    const signature = this.sign(signMessage);
     
-    const decrypted = Buffer.concat([
-      decipher.update(Buffer.from(ciphertext, 'base64')),
-      decipher.final(),
-    ]);
+    // 构建 Authorization header
+    const authorization = `WECHATPAY2-SHA256-RSA2048 mchid="${WECHAT_PAY_CONFIG.mchid}",nonce_str="${nonceStr}",signature="${signature}",timestamp="${timestamp}",serial_no="${WECHAT_PAY_CONFIG.serialNo}"`;
 
-    return JSON.parse(decrypted.toString());
-  }
+    // 发送请求
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Accept': 'application/json',
+        'Authorization': authorization,
+      },
+      body: bodyStr,
+    });
 
-  /**
-   * 生成随机字符串
-   */
-  private generateNonceStr(length = 32): string {
-    return crypto.randomBytes(length).toString('hex').slice(0, length);
+    if (!response.ok) {
+      const errorText = await response.text();
+      this.logger.error(`微信支付 API 调用失败: ${response.status} ${errorText}`);
+      throw new Error(`微信支付 API 调用失败: ${response.status}`);
+    }
+
+    const result = await response.json();
+    this.logger.log(`微信支付下单成功: prepay_id=${result.prepay_id}`);
+    
+    return result.prepay_id;
   }
 
   /**
    * 生成支付签名
    */
   private generatePaySign(timestamp: string, nonceStr: string, packageStr: string): string {
-    // 签名内容：appid + 时间戳 + 随机字符串 + prepay_id
-    const signStr = `${WECHAT_PAY_CONFIG.appid}\n${timestamp}\n${nonceStr}\n${packageStr}\n`;
+    const appId = WECHAT_PAY_CONFIG.appid;
+    const signMessage = `${appId}\n${timestamp}\n${nonceStr}\n${packageStr}\n`;
+    return this.sign(signMessage);
+  }
+
+  /**
+   * 使用商户私钥签名
+   */
+  private sign(message: string): string {
+    const sign = crypto.createSign('RSA-SHA256');
+    sign.update(message);
+    return sign.sign(this.privateKey, 'base64');
+  }
+
+  /**
+   * 生成随机字符串
+   */
+  private generateNonceStr(length = 32): string {
+    const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+    let result = '';
+    for (let i = 0; i < length; i++) {
+      result += chars.charAt(Math.floor(Math.random() * chars.length));
+    }
+    return result;
+  }
+
+  /**
+   * 验证回调签名
+   */
+  verifyNotifySign(headers: any, body: string): boolean {
+    const timestamp = headers['wechatpay-timestamp'];
+    const nonce = headers['wechatpay-nonce'];
+    const signature = headers['wechatpay-signature'];
     
-    // TODO: 使用商户私钥签名
-    // 这里需要加载商户私钥文件进行签名
-    // const sign = crypto.createSign('RSA-SHA256');
-    // sign.update(signStr);
-    // return sign.sign(privateKey, 'base64');
+    const signMessage = `${timestamp}\n${nonce}\n${body}\n`;
     
-    // 模拟返回
-    return crypto.createHash('sha256').update(signStr).digest('base64');
+    // 使用微信支付平台公钥验证（需要下载平台证书）
+    // 这里简化处理，实际需要获取平台证书公钥
+    // TODO: 实现完整的签名验证
+    
+    this.logger.log(`验证回调签名: timestamp=${timestamp}, nonce=${nonce}`);
+    return true; // 暂时返回 true，需要实现完整验证
+  }
+
+  /**
+   * 解密回调数据
+   */
+  decryptNotifyData(resource: any): any {
+    const { algorithm, ciphertext, nonce, associated_data } = resource;
+    
+    const decipher = crypto.createDecipheriv(
+      'aes-256-gcm',
+      WECHAT_PAY_CONFIG.apiV3Key,
+      nonce
+    );
+    
+    decipher.setAAD(Buffer.from(associated_data));
+    decipher.setAuthTag(Buffer.from(ciphertext.slice(-24), 'base64'));
+    
+    const decrypted = Buffer.concat([
+      decipher.update(Buffer.from(ciphertext.slice(0, -24), 'base64')),
+      decipher.final(),
+    ]);
+    
+    return JSON.parse(decrypted.toString('utf8'));
   }
 }
