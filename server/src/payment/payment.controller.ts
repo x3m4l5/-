@@ -87,9 +87,16 @@ export class PaymentController {
       const { out_trade_no, trade_state } = decryptedData;
       
       if (trade_state === 'SUCCESS') {
-        // TODO: 更新订单状态为已支付
-        // TODO: 解锁用户权益（会员有效期、解读次数等）
-        this.logger.log(`Payment success for order: ${out_trade_no}`);
+        // 更新订单状态为已支付
+        const order = this.paymentService.updateOrderStatus(out_trade_no);
+        
+        if (order) {
+          // 解锁用户权益（会员有效期、解读次数等）
+          const benefits = this.paymentService.grantUserBenefits(order.openid, order.productType);
+          this.logger.log(`Payment success for order: ${out_trade_no}, benefits granted:`, JSON.stringify(benefits));
+        } else {
+          this.logger.warn(`Order not found: ${out_trade_no}`);
+        }
       }
 
       // 返回成功响应
@@ -102,7 +109,7 @@ export class PaymentController {
 
   /**
    * 查询商品价格（供前端展示）
-   * GET /api/payment/products
+   * POST /api/payment/products
    */
   @Post('products')
   async getProducts() {
@@ -117,6 +124,31 @@ export class PaymentController {
       code: 200,
       msg: 'success',
       data: products,
+    };
+  }
+
+  /**
+   * 查询用户权益（会员状态、解读次数）
+   * POST /api/payment/user-benefits
+   */
+  @Post('user-benefits')
+  async getUserBenefits(@Body() body: { openid: string }) {
+    const { openid } = body;
+    
+    if (!openid) {
+      return {
+        code: 400,
+        msg: 'openid is required',
+        data: null,
+      };
+    }
+
+    const benefits = this.paymentService.getUserBenefits(openid);
+    
+    return {
+      code: 200,
+      msg: 'success',
+      data: benefits,
     };
   }
 }

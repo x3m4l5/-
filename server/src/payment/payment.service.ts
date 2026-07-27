@@ -27,10 +27,40 @@ interface CreateOrderParams {
   outTradeNo: string;
 }
 
+// 订单状态
+export enum OrderStatus {
+  PENDING = 'pending',
+  PAID = 'paid',
+  EXPIRED = 'expired',
+}
+
+// 订单数据结构
+interface Order {
+  outTradeNo: string;
+  openid: string;
+  productType: ProductType;
+  amount: number;
+  status: OrderStatus;
+  createdAt: Date;
+  paidAt?: Date;
+}
+
+// 用户权益
+export interface UserBenefits {
+  openid: string;
+  membershipExpiry?: Date; // 会员到期时间
+  interpretationCount?: number; // 剩余解读次数
+  updatedAt: Date;
+}
+
 @Injectable()
 export class PaymentService {
   private readonly logger = new Logger(PaymentService.name);
   private privateKey: string;
+  
+  // 内存存储（不依赖 MySQL/COS）
+  private orders: Map<string, Order> = new Map();
+  private userBenefits: Map<string, UserBenefits> = new Map();
 
   constructor() {
     // 读取商户私钥
@@ -45,6 +75,127 @@ export class PaymentService {
   }
 
   /**
+   * 创建订单（保存到内存）
+   */
+  createOrderRecord(params: CreateOrderParams): Order {
+    const { openid, productType, outTradeNo } = params;
+    const product = PRODUCT_PRICES[productType];
+
+    const order: Order = {
+      outTradeNo,
+      openid,
+      productType,
+      amount: product.price,
+      status: OrderStatus.PENDING,
+      createdAt: new Date(),
+    };
+
+    this.orders.set(outTradeNo, order);
+    this.logger.log(`订单已创建：${outTradeNo}, 用户：${openid}, 商品：${product.name}`);
+    
+    return order;
+  }
+
+  /**
+   * 更新订单状态为已支付
+   */
+  updateOrderStatus(outTradeNo: string): Order | null {
+    const order = this.orders.get(outTradeNo);
+    if (!order) {
+      this.logger.warn(`订单不存在：${outTradeNo}`);
+      return null;
+    }
+
+    order.status = OrderStatus.PAID;
+    order.paidAt = new Date();
+    this.orders.set(outTradeNo, order);
+    this.logger.log(`订单已更新为已支付：${outTradeNo}`);
+    
+    return order;
+  }
+
+  /**
+   * 发放用户权益（会员有效期/解读次数）
+   */
+  grantUserBenefits(openid: string, productType: ProductType): UserBenefits {
+    const now = new Date();
+    const benefits = this.userBenefits.get(openid) || {
+      openid,
+      updatedAt: now,
+    };
+
+    switch (productType) {
+      case 'single':
+        // 单次解读：增加 1 次解读次数
+        benefits.interpretationCount = (benefits.interpretationCount || 0) + 1;
+        this.logger.log(`用户 ${openid} 获得 1 次解读次数，当前剩余：${benefits.interpretationCount}`);
+        break;
+
+      case 'monthly':
+        // 包月会员：30 天有效期
+        benefits.membershipExpiry = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
+        benefits.interpretationCount = 999999; // 无限次
+        this.logger.log(`用户 ${openid} 获得包月会员，有效期至：${benefits.membershipExpiry}`);
+        break;
+
+      case 'yearly':
+        // 包年会员：365 天有效期
+        benefits.membershipExpiry = new Date(now.getTime() + 365 * 24 * 60 * 60 * 1000);
+        benefits.interpretationCount = 999999; // 无限次
+        this.logger.log(`用户 ${openid} 获得包年会员，有效期至：${benefits.membershipExpiry}`);
+        break;
+    }
+
+    benefits.updatedAt = now;
+    this.userBenefits.set(openid, benefits);
+    
+    return benefits;
+  }
+
+  /**
+   * 查询用户权益
+   */
+  getUserBenefits(openid: string): UserBenefits | null {
+    return this.userBenefits.get(openid) || null;
+  }
+
+  /**
+   * 检查用户是否有有效会员
+   */
+  hasActiveMembership(openid: string): boolean {
+    const benefits = this.userBenefits.get(openid);
+    if (!benefits || !benefits.membershipExpiry) {
+      return false;
+    }
+    return benefits.membershipExpiry > new Date();
+  }
+
+  /**
+   * 消耗一次解读次数
+   */
+  consumeInterpretation(openid: string): boolean {
+    const benefits = this.userBenefits.get(openid);
+    if (!benefits) {
+      return false;
+    }
+
+    // 会员用户无限次
+    if (this.hasActiveMembership(openid)) {
+      return true;
+    }
+
+    // 按次计费用户
+    if (benefits.interpretationCount && benefits.interpretationCount > 0) {
+      benefits.interpretationCount--;
+      benefits.updatedAt = new Date();
+      this.userBenefits.set(openid, benefits);
+      return true;
+    }
+
+    return false;
+  }
+
+  /**
    * 创建微信支付订单
    */
   async createOrder(params: CreateOrderParams) {
@@ -54,6 +205,9 @@ export class PaymentService {
     if (!product) {
       throw new Error('Invalid product type');
     }
+
+    // 保存订单到内存
+    this.createOrderRecord(params);
 
     // 构建请求参数
     const requestBody = {
