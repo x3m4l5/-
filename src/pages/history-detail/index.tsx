@@ -1,389 +1,395 @@
-import { useState, useEffect } from 'react'
+import { useState, useRef, useCallback } from 'react'
 import { View, Text, ScrollView } from '@tarojs/components'
 import Taro, { useRouter } from '@tarojs/taro'
 import { Card, CardContent } from '@/components/ui/card'
-import { Calendar, Phone, User, GraduationCap } from 'lucide-react-taro'
+import { Badge } from '@/components/ui/badge'
+import { ArrowLeft } from 'lucide-react-taro'
+import {
+  getShiShen,
+  getBloodNameByShiShen,
+  getUnionCodeInterpretation,
+  isSpecialUnionCode,
+  root,
+} from '@/utils/numerology'
+import { combinedCodesFull, unionCode81 } from '@/utils/numerology-data'
+import { eduKnowledge } from '@/utils/edu-knowledge'
 import DigitalDisk from '@/components/DigitalDisk'
-import { getRecordById } from '@/utils/history'
-import { initCloud, getHistory as getHistoryFromCloud } from '@/utils/cloud'
 import type { HistoryRecord } from '@/utils/history'
-
-const FEATURE_ICONS: Record<string, any> = {
-  birthday: Calendar,
-  phone: Phone,
-  name: User,
-  education: GraduationCap,
-}
-
-const FEATURE_NAMES: Record<string, string> = {
-  birthday: '生日解读',
-  phone: '手机号后四位解读',
-  name: '姓名解读',
-  education: '文影生辰专属成长方案',
-}
 
 export default function HistoryDetailPage() {
   const router = useRouter()
-  const [record, setRecord] = useState<HistoryRecord | null>(null)
-  const [loading, setLoading] = useState(true)
-
-  useEffect(() => {
-    const loadRecord = async () => {
-      setLoading(true)
-      const recordId = router.params.id
-      const dataStr = router.params.data
-      
-      // 优先通过 data 参数加载（完整记录数据）
-      if (dataStr) {
-        try {
-          const parsed = JSON.parse(decodeURIComponent(dataStr))
-          setRecord(parsed)
-          setLoading(false)
-          return
-        } catch (_e) {
-          console.warn('[HistoryDetail] data 参数解析失败')
-        }
+  const [record] = useState<HistoryRecord | null>(() => {
+    const dataStr = router.params.data
+    if (dataStr) {
+      try {
+        return JSON.parse(decodeURIComponent(dataStr)) as HistoryRecord
+      } catch {
+        return null
       }
-      
-      // 通过 id 加载（先查本地，再查云端）
-      if (recordId) {
-        // 1. 先查本地
-        const localRecord = getRecordById(recordId)
-        if (localRecord) {
-          setRecord(localRecord)
-          setLoading(false)
-          return
-        }
-        
-        // 2. 查云端
-        try {
-          await initCloud()
-          const result = await getHistoryFromCloud()
-          if (result?.records) {
-            const cloudRecord = result.records.find((r: any) => r._id === recordId)
-            if (cloudRecord) {
-              // 转换云端记录格式
-              const converted: HistoryRecord = {
-                id: cloudRecord._id,
-                timestamp: cloudRecord.created_at ? new Date(cloudRecord.created_at).getTime() : Date.now(),
-                timeStr: '',
-                feature_type: (cloudRecord as any).feature_type || 'birthday',
-                input_data: typeof (cloudRecord as any).input_data === 'object' ? JSON.stringify((cloudRecord as any).input_data) : ((cloudRecord as any).input_data || ''),
-                result_summary: (cloudRecord as any).result_summary || '',
-                result: (cloudRecord as any).result || null,
-              }
-              setRecord(converted)
-              setLoading(false)
-              return
-            }
-          }
-        } catch (e) {
-          console.error('[HistoryDetail] 云端查询失败', e)
-        }
-      }
-      
-      // 都没找到
-      Taro.showToast({ title: '记录不存在', icon: 'none' })
-      setLoading(false)
     }
-    
-    loadRecord()
-  }, [router.params.id, router.params.data])
+    return null
+  })
 
-  if (loading) {
+  const scrollRef = useRef<any>(null)
+  const codeRefs = useRef<(any)[]>([])
+  const statusBarHeight = Taro.getSystemInfoSync().statusBarHeight || 0
+  const navBarHeight = 44
+
+  const goBack = useCallback(() => { Taro.navigateBack() }, [])
+
+  if (!record || !record.result) {
     return (
-      <View className='flex items-center justify-center min-h-screen'>
-        <Text className='text-gray-500'>加载中...</Text>
+      <View className="flex items-center justify-center min-h-screen bg-[#F8F6F0]">
+        <Text className="text-[#999] text-sm">记录数据不存在</Text>
       </View>
     )
   }
 
-  if (!record) {
-    return (
-      <View className='flex items-center justify-center min-h-screen'>
-        <Text className='text-gray-500'>记录不存在或已删除</Text>
-      </View>
-    )
+  const result = record.result
+  const featureType = record.feature_type
+
+  // 血亲称谓
+  const getBloodLabel = (shiShen: string, g: string): string => {
+    const names = getBloodNameByShiShen(shiShen, g)
+    return names.length > 0 ? names.join('/') : shiShen
   }
 
-  const Icon = FEATURE_ICONS[record.feature_type] || Calendar
-  const featureName = FEATURE_NAMES[record.feature_type] || '未知'
-
-  // Parse input_data (stored as JSON string)
-  let inputData: any = {}
-  try {
-    inputData = typeof record.input_data === 'string' ? JSON.parse(record.input_data) : record.input_data
-  } catch (_e) {
-    inputData = { raw: record.input_data }
+  // 计算A/B/C/D基础联合码
+  const getBaseCodes = (r: any): string[] => {
+    const { A, B, C, D, G } = r
+    const makeCode = (digit: number) => {
+      const third = root(digit + G)
+      return `${digit}${G}${third}`
+    }
+    return [makeCode(A), makeCode(B), makeCode(C), makeCode(D)]
   }
 
-  const renderBirthdayDetail = () => {
-    const r: any = record.result
-    return (
-      <View className='space-y-4'>
-        {/* 主性格 */}
-        <Card>
-          <CardContent className='p-4'>
-            <Text className='block text-lg font-bold text-[#8B7355] mb-2'>主性格（日干 A）</Text>
-            <View className='flex items-center gap-3 mb-2'>
-              <View className='w-12 h-12 rounded-full bg-[#8B7355] flex items-center justify-center'>
-                <Text className='text-white text-xl font-bold'>{r.masterNum}</Text>
-              </View>
-              <Text className='text-sm text-gray-600'>{r.masterTag || ''}</Text>
-            </View>
-            {r.masterInterpretation && (
-              <Text className='block text-sm text-gray-700 leading-relaxed mt-2'>
-                {r.masterInterpretation}
-              </Text>
-            )}
-          </CardContent>
-        </Card>
+  // 结果卡片
+  const renderResultCard = (title: string, children: React.ReactNode) => (
+    <Card className="shadow-sm mb-4" style={{ borderRadius: '16px', boxShadow: '0 2px 12px rgba(0,0,0,0.06)' }}>
+      <CardContent className="p-5">
+        <Text className="block text-lg font-bold text-[#8B7355] mb-3">{title}</Text>
+        {children}
+      </CardContent>
+    </Card>
+  )
 
-        {/* 数理盘 */}
-        {r.A != null && r.B != null && r.C != null && r.D != null && (
-          <DigitalDisk a={r.A} b={r.B} c={r.C} d={r.D} readOnly />
-        )}
-
-        {/* 12组联合码 */}
-        {r.unionCodes?.length > 0 && (
-          <Card>
-            <CardContent className='p-4'>
-              <Text className='block text-lg font-bold text-[#8B7355] mb-3'>12组联合码</Text>
-              <View className='space-y-3'>
-                {r.unionCodes.map((code: string, idx: number) => (
-                  <View key={idx} className='bg-gray-50 rounded-lg p-3'>
-                    <Text className='block text-sm font-medium text-gray-800 mb-1'>
-                      第{idx + 1}组：{code}
-                    </Text>
-                    {r.unionCodeInterpretations?.[idx] && (
-                      <Text className='block text-xs text-gray-600 leading-relaxed'>
-                        {r.unionCodeInterpretations[idx]}
-                      </Text>
-                    )}
-                  </View>
-                ))}
-              </View>
-            </CardContent>
-          </Card>
-        )}
-
-        {/* 血亲关系 */}
-        {r.bloodRelations?.length > 0 && (
-          <Card>
-            <CardContent className='p-4'>
-              <Text className='block text-lg font-bold text-[#8B7355] mb-3'>血亲关系</Text>
-              <View className='space-y-2'>
-                {r.bloodRelations.map((rel: any, idx: number) => (
-                  <View key={idx} className='flex items-center gap-2 bg-gray-50 rounded-lg p-2'>
-                    <Text className='text-sm font-medium text-gray-700 min-w-16'>{rel.title}</Text>
-                    <Text className='text-sm text-gray-600'>{rel.numbers?.join(', ')}</Text>
-                    {rel.shiShen && (
-                      <Text className='text-xs text-[#8B7355] ml-auto'>{rel.shiShen}</Text>
-                    )}
-                  </View>
-                ))}
-              </View>
-            </CardContent>
-          </Card>
-        )}
-
-        {/* 十神分析 */}
-        {r.tenGodsAnalysis?.length > 0 && (
-          <Card>
-            <CardContent className='p-4'>
-              <Text className='block text-lg font-bold text-[#8B7355] mb-3'>十神六亲关系</Text>
-              <View className='space-y-2'>
-                {r.tenGodsAnalysis.map((item: any, idx: number) => (
-                  <View key={idx} className='bg-gray-50 rounded-lg p-3'>
-                    <View className='flex items-center gap-2 mb-1'>
-                      <Text className='text-sm font-medium text-gray-800'>{item.position}</Text>
-                      <Text className='text-xs text-[#8B7355]'>{item.shiShen}</Text>
-                      {item.bloodName && (
-                        <Text className='text-xs text-gray-500'>（{item.bloodName}）</Text>
-                      )}
-                    </View>
-                    <Text className='block text-xs text-gray-600'>
-                      数字：{item.numbers?.join(', ')} | 五行：{item.wuXing} {item.yinYang}
-                    </Text>
-                  </View>
-                ))}
-              </View>
-            </CardContent>
-          </Card>
-        )}
-
-        {/* 缺数补益 */}
-        {r.missingRemedy && (
-          <Card>
-            <CardContent className='p-4'>
-              <Text className='block text-lg font-bold text-[#8B7355] mb-2'>缺数补益方案</Text>
-              <Text className='block text-sm text-gray-700 leading-relaxed'>
-                {r.missingRemedy}
-              </Text>
-            </CardContent>
-          </Card>
-        )}
-      </View>
-    )
+  // 导航栏
+  const titleMap: Record<string, string> = {
+    birthday: '历史解读详情',
+    phone: '历史解读详情',
+    name: '历史解读详情',
+    education: '历史解读详情',
   }
 
-  const renderPhoneDetail = () => {
-    const r = record.result
-    return (
-      <View className='space-y-4'>
-        <Card>
-          <CardContent className='p-4'>
-            <Text className='block text-lg font-bold text-[#8B7355] mb-2'>手机号后四位</Text>
-            <Text className='block text-2xl font-bold text-gray-800 mb-4'>
-              {inputData.phoneLast4}
-            </Text>
-            <View className='space-y-3'>
-              <View className='bg-gray-50 rounded-lg p-3'>
-                <Text className='block text-sm font-medium text-gray-700 mb-1'>对应数字位</Text>
-                <Text className='block text-sm text-gray-600'>
-                  D={r.D} C={r.C} B={r.B} A={r.A}
-                </Text>
-              </View>
-              {r.combinedCodes?.length > 0 && (
-                <View className='bg-gray-50 rounded-lg p-3'>
-                  <Text className='block text-sm font-medium text-gray-700 mb-2'>联合码解读</Text>
-                  {r.combinedCodes.map((code: string, idx: number) => (
-                    <View key={idx} className='mb-2'>
-                      <Text className='block text-sm font-medium text-[#8B7355]'>{code}</Text>
-                      {r.combinedCodeInterpretations?.[idx] && (
-                        <Text className='block text-xs text-gray-600 mt-1'>
-                          {r.combinedCodeInterpretations[idx]}
-                        </Text>
-                      )}
-                    </View>
-                  ))}
-                </View>
-              )}
-            </View>
-          </CardContent>
-        </Card>
-      </View>
-    )
-  }
+  // 教育方案结果
+  const renderEducationResult = () => {
+    const { A, B, C, D, E, F, G } = result
+    const efgCode = `${E}${F}${G}`
+    const basicInterpretation = combinedCodesFull[efgCode] || unionCode81[efgCode] || '暂无解读'
+    const eduInterp = eduKnowledge[efgCode] || null
+    const gender = result.gender || 'male'
 
-  const renderNameDetail = () => {
-    const r = record.result
     return (
-      <View className='space-y-4'>
-        <Card>
-          <CardContent className='p-4'>
-            <Text className='block text-lg font-bold text-[#8B7355] mb-2'>姓名</Text>
-            <Text className='block text-2xl font-bold text-gray-800 mb-4'>
-              {inputData.name}
-            </Text>
-            <View className='space-y-3'>
-              <View className='bg-gray-50 rounded-lg p-3'>
-                <Text className='block text-sm font-medium text-gray-700 mb-1'>拆字结果</Text>
-                <Text className='block text-sm text-gray-600'>
-                  D={r.D}（部首1）C={r.C}（非部首1）B={r.B}（部首2）A={r.A}（非部首2）
-                </Text>
-              </View>
-              {r.combinedCodes?.length > 0 && (
-                <View className='bg-gray-50 rounded-lg p-3'>
-                  <Text className='block text-sm font-medium text-gray-700 mb-2'>联合码解读</Text>
-                  {r.combinedCodes.map((code: string, idx: number) => (
-                    <View key={idx} className='mb-2'>
-                      <Text className='block text-sm font-medium text-[#8B7355]'>{code}</Text>
-                      {r.combinedCodeInterpretations?.[idx] && (
-                        <Text className='block text-xs text-gray-600 mt-1'>
-                          {r.combinedCodeInterpretations[idx]}
-                        </Text>
-                      )}
-                    </View>
-                  ))}
-                </View>
-              )}
-            </View>
-          </CardContent>
-        </Card>
-      </View>
-    )
-  }
+      <View style={{ backgroundColor: '#F8F6F0' }}>
+        {/* 导航栏 */}
+        <View className="flex items-center justify-center relative" style={{ height: `${navBarHeight}px`, paddingTop: `${statusBarHeight}px`, backgroundColor: '#F8F6F0' }}>
+          <View className="absolute left-0 flex items-center justify-center active:opacity-60" style={{ top: `${statusBarHeight}px`, height: `${navBarHeight}px`, width: '44px' }} onClick={goBack}>
+            <ArrowLeft size={20} color="#1A1A1A" />
+          </View>
+          <Text className="block text-lg font-bold text-[#1A1A1A]">{titleMap[featureType] || '历史解读详情'}</Text>
+        </View>
 
-  const renderEducationDetail = () => {
-    const r = record.result
-    return (
-      <View className='space-y-4'>
-        <Card>
-          <CardContent className='p-4'>
-            <Text className='block text-lg font-bold text-[#8B7355] mb-2'>EFG联合码</Text>
-            <View className='flex items-center gap-3 mb-4'>
-              <View className='w-16 h-16 rounded-full bg-[#8B7355] flex items-center justify-center'>
-                <Text className='text-white text-xl font-bold'>{r.efgCode}</Text>
-              </View>
+        <ScrollView scrollY ref={scrollRef} style={{ height: 'calc(100vh - 44px)' }}>
+          <View className="px-5 py-5">
+            <DigitalDisk
+              a={A} b={B} c={C} d={D}
+              inputLabels={{ a: '日期', b: '月份', c: '世纪', d: '年代' }}
+            />
+
+            {renderResultCard(`主性格联合码 ${efgCode}`, (
+              <Text className="block text-sm text-[#666] leading-relaxed">{basicInterpretation}</Text>
+            ))}
+
+            {eduInterp && renderResultCard('成长方案解读', (
               <View>
-                <Text className='block text-sm text-gray-600'>E={r.E} F={r.F} G={r.G}</Text>
+                {eduInterp.personality && (
+                  <View className="mb-3">
+                    <Text className="block text-sm font-bold text-[#1A1A1A] mb-1">性格特质</Text>
+                    <Text className="block text-sm text-[#666] leading-relaxed">{eduInterp.personality}</Text>
+                  </View>
+                )}
+                {eduInterp.talents && (
+                  <View className="mb-3">
+                    <Text className="block text-sm font-bold text-[#1A1A1A] mb-1">天赋优势</Text>
+                    <Text className="block text-sm text-[#666] leading-relaxed">{eduInterp.talents}</Text>
+                  </View>
+                )}
+                {eduInterp.growth && (
+                  <View className="mb-3">
+                    <Text className="block text-sm font-bold text-[#1A1A1A] mb-1">成长短板</Text>
+                    <Text className="block text-sm text-[#666] leading-relaxed">{eduInterp.growth}</Text>
+                  </View>
+                )}
+                {eduInterp.education && (
+                  <View className="mb-3">
+                    <Text className="block text-sm font-bold text-[#1A1A1A] mb-1">科学教育建议</Text>
+                    <Text className="block text-sm text-[#666] leading-relaxed">{eduInterp.education}</Text>
+                  </View>
+                )}
+                {eduInterp.career && (
+                  <View className="mb-3">
+                    <Text className="block text-sm font-bold text-[#1A1A1A] mb-1">优势培养方向</Text>
+                    <Text className="block text-sm text-[#666] leading-relaxed">{eduInterp.career}</Text>
+                  </View>
+                )}
               </View>
-            </View>
-          </CardContent>
-        </Card>
+            ))}
 
-        {r.basicInterpretation && (
-          <Card>
-            <CardContent className='p-4'>
-              <Text className='block text-lg font-bold text-[#8B7355] mb-2'>基本特征</Text>
-              <Text className='block text-sm text-gray-700 leading-relaxed'>
-                {r.basicInterpretation}
-              </Text>
-            </CardContent>
-          </Card>
-        )}
+            {/* 血亲定位（教育方案也需要） */}
+            {renderBloodRelation(result, gender, featureType === 'birthday')}
 
-        {r.educationPlan && (
-          <Card>
-            <CardContent className='p-4'>
-              <Text className='block text-lg font-bold text-[#8B7355] mb-2'>成长方案解读</Text>
-              <Text className='block text-sm text-gray-700 leading-relaxed'>
-                {r.educationPlan}
-              </Text>
-            </CardContent>
-          </Card>
-        )}
+            {/* 十神关系 */}
+            {renderShiShenAnalysis(result, gender)}
+
+            {/* 血亲链 */}
+            {renderBloodChain(result, gender)}
+
+            {/* 免责声明 */}
+            {renderDisclaimer()}
+          </View>
+        </ScrollView>
       </View>
     )
   }
 
-  const renderDetail = () => {
-    switch (record.feature_type) {
-      case 'birthday':
-        return renderBirthdayDetail()
-      case 'phone':
-        return renderPhoneDetail()
-      case 'name':
-        return renderNameDetail()
-      case 'education':
-        return renderEducationDetail()
-      default:
-        return <Text className='text-gray-500'>未知功能类型</Text>
-    }
+  // 血亲定位板块
+  const renderBloodRelation = (r: any, gender: string, isBirthday: boolean) => {
+    const { A, B, C, D, G } = r
+    const dayMaster = G
+    const baseCodeList = r.baseCodes || getBaseCodes(r)
+    const posLabels = ['A', 'B', 'C', 'D']
+    const digits = [A, B, C, D]
+
+    return renderResultCard('基础数字位血亲定位', (
+      <View>
+        {posLabels.map((pos, idx) => {
+          const digit = digits[idx]
+          const code = baseCodeList[idx]
+          const isSpecial = isBirthday && isSpecialUnionCode(code)
+          const kbLabel = isBirthday ? (isSpecial ? '19组' : '81组') : '81组'
+          const interpretation = getUnionCodeInterpretation(code, pos)
+          const shiShen = getShiShen(dayMaster, digit)
+          const bloodLabel = getBloodLabel(shiShen, gender)
+          return (
+            <View key={pos} className="mb-4 pb-4 border-b last:border-b-0 last:mb-0 last:pb-0" style={{ borderColor: '#F5F5F5' }}>
+              <View className="flex items-center gap-2 mb-2 flex-wrap">
+                <Text className="block text-base font-bold text-[#8B7355]">{pos}位: {code}</Text>
+                <Badge className="text-xs" style={{ backgroundColor: '#F5F5F5', color: '#999' }}>
+                  <Text className="text-xs" style={{ color: '#999' }}>{kbLabel}</Text>
+                </Badge>
+                <Badge className="text-xs" style={{ backgroundColor: '#F0EBF5', color: '#9B7ED8' }}>
+                  <Text className="text-xs" style={{ color: '#9B7ED8' }}>{shiShen}</Text>
+                </Badge>
+                {bloodLabel && (
+                  <Badge className="text-xs" style={{ backgroundColor: '#E8F5EE', color: '#6BC78F' }}>
+                    <Text className="text-xs" style={{ color: '#6BC78F' }}>→ {bloodLabel}</Text>
+                  </Badge>
+                )}
+              </View>
+              <Text className="block text-sm text-[#666] leading-relaxed">{interpretation}</Text>
+            </View>
+          )
+        })}
+      </View>
+    ))
   }
 
-  return (
-    <View className='min-h-screen' style={{ backgroundColor: '#F8F6F0' }}>
-      {/* 顶部信息栏 */}
-      <View className='bg-white px-4 py-4 shadow-sm'>
-        <View className='flex items-center gap-3'>
-          <View className='w-10 h-10 rounded-full bg-[#8B7355]/10 flex items-center justify-center'>
-            <Icon size={20} color='#8B7355' />
+  // 十神关系分析板块
+  const renderShiShenAnalysis = (r: any, gender: string) => {
+    const { A, B, C, D, E, F, G, H, I, J, K, L, M, N, O, P } = r
+    const dayMaster = G
+
+    const positions: [string, number][] = [
+      ['A', A], ['B', B], ['C', C], ['D', D],
+      ['E', E], ['F', F], ['H', H], ['I', I], ['J', J],
+      ['K', K], ['L', L], ['M', M], ['N', N], ['O', O], ['P', P],
+    ]
+
+    return renderResultCard('十神关系分析', (
+      <View>
+        {positions.map(([pos, num]) => {
+          const shiShen = getShiShen(dayMaster, num)
+          const bloodLabel = getBloodLabel(shiShen, gender)
+          return (
+            <View key={pos} className="mb-3 pb-3 border-b last:border-b-0 last:mb-0 last:pb-0" style={{ borderColor: '#F5F5F5' }}>
+              <View className="flex items-center gap-2 flex-wrap">
+                <Text className="block text-sm font-bold text-[#8B7355]">位置{pos}={num}</Text>
+                <Text className="block text-sm text-[#9B7ED8]">→ {shiShen}</Text>
+                {bloodLabel && <Text className="block text-sm text-[#6BC78F]">→ {bloodLabel}</Text>}
+              </View>
+            </View>
+          )
+        })}
+      </View>
+    ))
+  }
+
+  // 血亲链推演板块
+  const renderBloodChain = (r: any, _gender?: string) => {
+    const dayMaster = r.G
+
+    const fatherNum = (() => {
+      for (let i = 0; i <= 9; i++) { if (getShiShen(dayMaster, i) === '偏财') return i }
+      return null
+    })()
+    const motherNum = (() => {
+      for (let i = 0; i <= 9; i++) { if (getShiShen(dayMaster, i) === '正印') return i }
+      return null
+    })()
+
+    const fatherChain: { relative: string; number: number; shiShen: string }[] = []
+    if (fatherNum !== null) {
+      fatherChain.push({ relative: '爸爸', number: fatherNum, shiShen: getShiShen(dayMaster, fatherNum) })
+      for (let i = 0; i <= 9; i++) { if (getShiShen(fatherNum, i) === '偏财') { fatherChain.push({ relative: '爷爷', number: i, shiShen: getShiShen(dayMaster, i) }); break } }
+      for (let i = 0; i <= 9; i++) { if (getShiShen(fatherNum, i) === '正印') { fatherChain.push({ relative: '奶奶', number: i, shiShen: getShiShen(dayMaster, i) }); break } }
+      for (let i = 0; i <= 9; i++) { if (i !== fatherNum && getShiShen(fatherNum, i) === '比肩') { fatherChain.push({ relative: '叔叔/伯伯', number: i, shiShen: getShiShen(dayMaster, i) }); break } }
+      for (let i = 0; i <= 9; i++) { if (i !== fatherNum && getShiShen(fatherNum, i) === '劫财') { fatherChain.push({ relative: '姑姑', number: i, shiShen: getShiShen(dayMaster, i) }); break } }
+    }
+
+    const motherChain: { relative: string; number: number; shiShen: string }[] = []
+    if (motherNum !== null) {
+      motherChain.push({ relative: '妈妈', number: motherNum, shiShen: getShiShen(dayMaster, motherNum) })
+      for (let i = 0; i <= 9; i++) { if (getShiShen(motherNum, i) === '正印') { motherChain.push({ relative: '外婆', number: i, shiShen: getShiShen(dayMaster, i) }); break } }
+      for (let i = 0; i <= 9; i++) { if (getShiShen(motherNum, i) === '偏财') { motherChain.push({ relative: '外公', number: i, shiShen: getShiShen(dayMaster, i) }); break } }
+      for (let i = 0; i <= 9; i++) { if (i !== motherNum && getShiShen(motherNum, i) === '劫财') { motherChain.push({ relative: '舅舅', number: i, shiShen: getShiShen(dayMaster, i) }); break } }
+      for (let i = 0; i <= 9; i++) { if (i !== motherNum && getShiShen(motherNum, i) === '比肩') { motherChain.push({ relative: '姨妈', number: i, shiShen: getShiShen(dayMaster, i) }); break } }
+    }
+
+    return renderResultCard('血亲链推演', (
+      <View>
+        <View className="mb-4">
+          <Text className="block text-sm font-semibold text-[#9B7ED8] mb-2">父系链</Text>
+          <View className="flex flex-wrap gap-2">
+            {fatherChain.map((item, idx) => (
+              <Badge key={idx} className="text-xs py-1 px-2" style={{ backgroundColor: '#F5F5F5', color: '#666' }}>
+                <Text className="text-xs" style={{ color: '#666' }}>{item.relative}: {item.number}({item.shiShen})</Text>
+              </Badge>
+            ))}
+            {fatherChain.length === 0 && <Text className="block text-xs text-[#999]">无法推算</Text>}
           </View>
-          <View>
-            <Text className='block text-lg font-bold text-gray-800'>{featureName}</Text>
-            <Text className='block text-xs text-gray-500'>{record.timestamp}</Text>
+        </View>
+        <View>
+          <Text className="block text-sm font-semibold text-[#9B7ED8] mb-2">母系链</Text>
+          <View className="flex flex-wrap gap-2">
+            {motherChain.map((item, idx) => (
+              <Badge key={idx} className="text-xs py-1 px-2" style={{ backgroundColor: '#F5F5F5', color: '#666' }}>
+                <Text className="text-xs" style={{ color: '#666' }}>{item.relative}: {item.number}({item.shiShen})</Text>
+              </Badge>
+            ))}
+            {motherChain.length === 0 && <Text className="block text-xs text-[#999]">无法推算</Text>}
           </View>
         </View>
       </View>
+    ))
+  }
 
-      {/* 详情内容 */}
-      <ScrollView scrollY className='flex-1' style={{ height: 'calc(100vh - 80px)' }}>
-        <View className='p-4'>
-          {renderDetail()}
-        </View>
-      </ScrollView>
+  // 免责声明
+  const renderDisclaimer = () => (
+    <View className="mt-4 mb-8 px-4 py-3 rounded-xl" style={{ backgroundColor: '#F5F5F5' }}>
+      <Text className="block text-xs text-[#999] leading-relaxed">
+        免责声明：本解读基于传统数理文化，仅供参考娱乐，不构成任何人生建议。
+        孩子的独特个性与成长轨迹，需要家长在日常相处中用心观察与引导。
+      </Text>
     </View>
   )
+
+  // 生日/手机号/姓名 完整结果页（6板块）
+  const renderFullResult = () => {
+    const { A, B, C, D, G, codes } = result
+    const dayMaster = G
+    const isBirthday = featureType === 'birthday'
+    const gender = result.gender || 'male'
+
+    const positionLabels = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11']
+
+    return (
+      <View style={{ backgroundColor: '#F8F6F0' }}>
+        {/* 导航栏 */}
+        <View className="flex items-center justify-center relative" style={{ height: `${navBarHeight}px`, paddingTop: `${statusBarHeight}px`, backgroundColor: '#F8F6F0' }}>
+          <View className="absolute left-0 flex items-center justify-center active:opacity-60" style={{ top: `${statusBarHeight}px`, height: `${navBarHeight}px`, width: '44px' }} onClick={goBack}>
+            <ArrowLeft size={20} color="#1A1A1A" />
+          </View>
+          <Text className="block text-lg font-bold text-[#1A1A1A]">历史解读详情</Text>
+        </View>
+
+        <ScrollView scrollY ref={scrollRef} style={{ height: 'calc(100vh - 44px)' }}>
+          <View className="px-5 py-5">
+            {/* 板块1：数理盘 */}
+            <DigitalDisk
+              a={A} b={B} c={C} d={D}
+              inputLabels={isBirthday ? { a: '日期', b: '月份', c: '世纪', d: '年代' } : undefined}
+              onCodeClick={(code: string) => {
+                const idx = codes.indexOf(code)
+                if (idx >= 0 && codeRefs.current[idx]) {
+                  codeRefs.current[idx]?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+                }
+              }}
+            />
+
+            {/* 板块2：12组联合码 */}
+            {renderResultCard('12组联合码', (
+              <View>
+                {codes.map((code: string, idx: number) => {
+                  const isSpecial = isBirthday && isSpecialUnionCode(code)
+                  const kbLabel = isBirthday ? (isSpecial ? '19组' : '81组') : '81组'
+                  const interpretation = getUnionCodeInterpretation(code, positionLabels[idx])
+                  const digit3 = parseInt(code[2])
+                  const shiShen = getShiShen(dayMaster, digit3)
+                  const bloodLabel = getBloodLabel(shiShen, gender)
+                  return (
+                    <View key={idx} ref={(el) => { codeRefs.current[idx] = el }} className="mb-4 pb-4 border-b last:border-b-0 last:mb-0 last:pb-0" style={{ borderColor: '#F5F5F5' }}>
+                      <View className="flex items-center gap-2 mb-2 flex-wrap">
+                        <Text className="block text-base font-bold text-[#8B7355]">{code}</Text>
+                        <Badge className="text-xs" style={{ backgroundColor: '#F5F5F5', color: '#999' }}>
+                          <Text className="text-xs" style={{ color: '#999' }}>{kbLabel}</Text>
+                        </Badge>
+                        <Badge className="text-xs" style={{ backgroundColor: '#F0EBF5', color: '#9B7ED8' }}>
+                          <Text className="text-xs" style={{ color: '#9B7ED8' }}>{shiShen}</Text>
+                        </Badge>
+                        {bloodLabel && (
+                          <Badge className="text-xs" style={{ backgroundColor: '#E8F5EE', color: '#6BC78F' }}>
+                            <Text className="text-xs" style={{ color: '#6BC78F' }}>→ {bloodLabel}</Text>
+                          </Badge>
+                        )}
+                      </View>
+                      <Text className="block text-sm text-[#666] leading-relaxed">{interpretation}</Text>
+                    </View>
+                  )
+                })}
+              </View>
+            ))}
+
+            {/* 板块3：基础数字位血亲定位 */}
+            {renderBloodRelation(result, gender, isBirthday)}
+
+            {/* 板块4：十神关系分析 */}
+            {renderShiShenAnalysis(result, gender)}
+
+            {/* 板块5：血亲链推演 */}
+            {renderBloodChain(result, gender)}
+
+            {/* 板块6：免责声明 */}
+            {renderDisclaimer()}
+          </View>
+        </ScrollView>
+      </View>
+    )
+  }
+
+  // 根据类型渲染
+  if (featureType === 'education') {
+    return renderEducationResult()
+  }
+  return renderFullResult()
 }
