@@ -4,6 +4,8 @@ import Taro, { useRouter } from '@tarojs/taro'
 import { Card, CardContent } from '@/components/ui/card'
 import { Calendar, Phone, User, GraduationCap } from 'lucide-react-taro'
 import DigitalDisk from '@/components/DigitalDisk'
+import { getRecordById } from '@/utils/history'
+import { initCloud, getHistory as getHistoryFromCloud } from '@/utils/cloud'
 import type { HistoryRecord } from '@/utils/history'
 
 const FEATURE_ICONS: Record<string, any> = {
@@ -23,23 +25,83 @@ const FEATURE_NAMES: Record<string, string> = {
 export default function HistoryDetailPage() {
   const router = useRouter()
   const [record, setRecord] = useState<HistoryRecord | null>(null)
+  const [loading, setLoading] = useState(true)
 
   useEffect(() => {
-    const dataStr = router.params.data
-    if (dataStr) {
-      try {
-        const parsed = JSON.parse(decodeURIComponent(dataStr))
-        setRecord(parsed)
-      } catch (_e) {
-        Taro.showToast({ title: '数据解析失败', icon: 'none' })
+    const loadRecord = async () => {
+      setLoading(true)
+      const recordId = router.params.id
+      const dataStr = router.params.data
+      
+      // 优先通过 data 参数加载（完整记录数据）
+      if (dataStr) {
+        try {
+          const parsed = JSON.parse(decodeURIComponent(dataStr))
+          setRecord(parsed)
+          setLoading(false)
+          return
+        } catch (_e) {
+          console.warn('[HistoryDetail] data 参数解析失败')
+        }
       }
+      
+      // 通过 id 加载（先查本地，再查云端）
+      if (recordId) {
+        // 1. 先查本地
+        const localRecord = getRecordById(recordId)
+        if (localRecord) {
+          setRecord(localRecord)
+          setLoading(false)
+          return
+        }
+        
+        // 2. 查云端
+        try {
+          await initCloud()
+          const result = await getHistoryFromCloud()
+          if (result?.records) {
+            const cloudRecord = result.records.find((r: any) => r._id === recordId)
+            if (cloudRecord) {
+              // 转换云端记录格式
+              const converted: HistoryRecord = {
+                id: cloudRecord._id,
+                timestamp: cloudRecord.created_at ? new Date(cloudRecord.created_at).getTime() : Date.now(),
+                timeStr: '',
+                feature_type: (cloudRecord as any).feature_type || 'birthday',
+                input_data: typeof (cloudRecord as any).input_data === 'object' ? JSON.stringify((cloudRecord as any).input_data) : ((cloudRecord as any).input_data || ''),
+                result_summary: (cloudRecord as any).result_summary || '',
+                result: (cloudRecord as any).result || null,
+              }
+              setRecord(converted)
+              setLoading(false)
+              return
+            }
+          }
+        } catch (e) {
+          console.error('[HistoryDetail] 云端查询失败', e)
+        }
+      }
+      
+      // 都没找到
+      Taro.showToast({ title: '记录不存在', icon: 'none' })
+      setLoading(false)
     }
-  }, [router.params.data])
+    
+    loadRecord()
+  }, [router.params.id, router.params.data])
+
+  if (loading) {
+    return (
+      <View className='flex items-center justify-center min-h-screen'>
+        <Text className='text-gray-500'>加载中...</Text>
+      </View>
+    )
+  }
 
   if (!record) {
     return (
       <View className='flex items-center justify-center min-h-screen'>
-        <Text className='text-gray-500'>加载中...</Text>
+        <Text className='text-gray-500'>记录不存在或已删除</Text>
       </View>
     )
   }

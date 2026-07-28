@@ -1,423 +1,271 @@
-import { useState, useCallback } from 'react'
-import { View, Text, ScrollView } from '@tarojs/components'
-import Taro, { useDidShow } from '@tarojs/taro'
+import { useState, useEffect, useCallback } from 'react'
+import { View, Text } from '@tarojs/components'
+import Taro from '@tarojs/taro'
 import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
-import { Badge } from '@/components/ui/badge'
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogFooter,
-} from '@/components/ui/dialog'
-import { getAllRecords, deleteRecord, deleteRecords, clearAllRecords, type HistoryRecord } from '@/utils/history'
-import { getHistory, type CloudHistoryRecord } from '@/utils/cloud'
-import { Trash2, Clock, ChevronRight, Cloud } from 'lucide-react-taro'
-
-type FilterType = 'all' | 'birthday' | 'phone' | 'name' | 'education'
-
-const FILTER_OPTIONS: { key: FilterType; label: string }[] = [
-  { key: 'all', label: '全部' },
-  { key: 'birthday', label: '生日' },
-  { key: 'phone', label: '手机号' },
-  { key: 'name', label: '姓名' },
-  { key: 'education', label: '教育' },
-]
-
-const FEATURE_LABELS: Record<string, { text: string; color: string }> = {
-  birthday: { text: '生日', color: '#FF8C6B' },
-  phone: { text: '手机', color: '#5B9BD5' },
-  name: { text: '姓名', color: '#9B7ED8' },
-  education: { text: '教育', color: '#6BC78F' },
-}
-
-function formatTime(timestamp: number): string {
-  const d = new Date(timestamp)
-  const now = new Date()
-  const isToday = d.toDateString() === now.toDateString()
-  if (isToday) {
-    return `今天 ${d.getHours().toString().padStart(2, '0')}:${d.getMinutes().toString().padStart(2, '0')}`
-  }
-  return `${d.getMonth() + 1}月${d.getDate()}日 ${d.getHours().toString().padStart(2, '0')}:${d.getMinutes().toString().padStart(2, '0')}`
-}
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog'
+import { Clock, Trash2, Eye, FileText, Smartphone, User, GraduationCap } from 'lucide-react-taro'
+import { getAllRecords, clearAllRecords, deleteRecord, type HistoryRecord } from '@/utils/history'
+import { initCloud, getHistory as getHistoryFromCloud } from '@/utils/cloud'
 
 export default function HistoryPage() {
   const [records, setRecords] = useState<HistoryRecord[]>([])
-  const [cloudRecords, setCloudRecords] = useState<CloudHistoryRecord[]>([])
-  const [filter, setFilter] = useState<FilterType>('all')
-  const [batchMode, setBatchMode] = useState(false)
-  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
+  const [loading, setLoading] = useState(true)
   const [showClearDialog, setShowClearDialog] = useState(false)
-  const [showDeleteDialog, setShowDeleteDialog] = useState(false)
-  const [loadingCloud, setLoadingCloud] = useState(false)
+  const [deleteId, setDeleteId] = useState<string | null>(null)
 
-  // 加载本地记录
-  const loadLocalRecords = useCallback(() => {
-    setRecords(getAllRecords())
-  }, [])
-
-  // 加载云端记录（付费记录）
-  const loadCloudRecords = useCallback(async () => {
-    const isWeapp = Taro.getEnv() === Taro.ENV_TYPE.WEAPP
-    if (!isWeapp) return
-
-    setLoadingCloud(true)
+  // 加载历史记录
+  const loadRecords = useCallback(async () => {
+    setLoading(true)
     try {
-      const result = await getHistory(undefined, 1, 100)
-      if (result && result.records) {
-        setCloudRecords(result.records)
+      // 初始化云开发
+      await initCloud()
+      
+      // 加载本地记录
+      const localRecords = getAllRecords()
+      
+      // 尝试加载云端记录
+      let cloudRecords: HistoryRecord[] = []
+      try {
+        const result = await getHistoryFromCloud()
+        if (result?.records) {
+          // 转换云端记录格式，补充缺失字段
+          cloudRecords = result.records.map((r: any) => ({
+            id: r._id || r.id || `cloud_${Date.now()}_${Math.random().toString(36).substr(2, 6)}`,
+            timestamp: r.created_at ? new Date(r.created_at).getTime() : Date.now(),
+            timeStr: r.created_at ? formatCloudTime(r.created_at) : '刚刚',
+            feature_type: r.feature_type || r.featureType || 'birthday',
+            input_data: typeof r.input_data === 'object' ? JSON.stringify(r.input_data) : (r.input_data || ''),
+            result_summary: r.result_summary || '',
+            result: r.result || null,
+          }))
+        }
+      } catch (e) {
+        console.log('[History] 云端记录加载失败，使用本地记录', e)
       }
-    } catch (err) {
-      console.error('[History] 加载云端记录失败:', err)
+      
+      // 合并记录（云端优先）
+      const mergedRecords = cloudRecords.length > 0 ? cloudRecords : localRecords
+      setRecords(mergedRecords)
+    } catch (e) {
+      console.error('[History] 加载失败', e)
     } finally {
-      setLoadingCloud(false)
+      setLoading(false)
     }
   }, [])
 
-  // 合并本地和云端记录
-  const allRecords = useCallback(() => {
-    // 将云端记录转换为本地记录格式
-    const cloudAsLocal: HistoryRecord[] = cloudRecords.map(r => ({
-      id: r._id,
-      timestamp: new Date(r.created_at).getTime(),
-      timeStr: new Date(r.created_at).toLocaleString('zh-CN'),
-      feature_type: r.feature_type,
-      input_data: r.input_data,
-      result_summary: r.result_summary,
-      result: null, // 云端记录不存储完整结果
-      isFromCloud: true,
-      is_paid: r.is_paid,
-    }))
+  useEffect(() => {
+    loadRecords()
+  }, [loadRecords])
 
-    // 合并并去重（以id为准）
-    const merged = [...cloudAsLocal]
-    const cloudIds = new Set(cloudAsLocal.map(r => r.id))
-    for (const local of records) {
-      if (!cloudIds.has(local.id)) {
-        merged.push(local)
+  // 删除单条记录
+  const handleDelete = async (id: string) => {
+    try {
+      deleteRecord(id)
+      setRecords(prev => prev.filter(r => r.id !== id))
+      Taro.showToast({ title: '已删除', icon: 'success' })
+    } catch (e) {
+      Taro.showToast({ title: '删除失败', icon: 'error' })
+    }
+    setDeleteId(null)
+  }
+
+  // 清空所有记录
+  const handleClearAll = () => {
+    clearAllRecords()
+    setRecords([])
+    setShowClearDialog(false)
+    Taro.showToast({ title: '已清空', icon: 'success' })
+  }
+
+  // 查看记录详情
+  const handleViewRecord = (record: HistoryRecord) => {
+    if (!record.id) {
+      Taro.showToast({ title: '记录数据异常', icon: 'none' })
+      return
+    }
+    Taro.navigateTo({
+      url: `/pages/history-detail/index?id=${record.id}`
+    })
+  }
+
+  // 获取功能类型图标
+  const getFeatureIcon = (type: string) => {
+    switch (type) {
+      case 'birthday': return <FileText size={16} color="#f59e0b" strokeWidth={2} />
+      case 'phone': return <Smartphone size={16} color="#3b82f6" strokeWidth={2} />
+      case 'name': return <User size={16} color="#8b5cf6" strokeWidth={2} />
+      case 'education': return <GraduationCap size={16} color="#10b981" strokeWidth={2} />
+      default: return <Clock size={16} color="#6b7280" strokeWidth={2} />
+    }
+  }
+
+  // 获取功能类型名称
+  const getFeatureName = (type: string) => {
+    switch (type) {
+      case 'birthday': return '生日解读'
+      case 'phone': return '手机号解读'
+      case 'name': return '姓名解读'
+      case 'education': return '教育方案'
+      default: return '未知类型'
+    }
+  }
+
+  // 获取输入内容显示
+  const getInputDisplay = (record: HistoryRecord) => {
+    const data = record.input_data
+    if (typeof data === 'string') {
+      try {
+        const parsed = JSON.parse(data)
+        if (parsed.year && parsed.month && parsed.day) {
+          return `${parsed.year}-${String(parsed.month).padStart(2, '0')}-${String(parsed.day).padStart(2, '0')} ${parsed.gender === 'male' ? '男' : '女'}`
+        }
+        if (parsed.phoneLast4) {
+          return `****${parsed.phoneLast4}`
+        }
+        if (parsed.name) {
+          return `${parsed.name} ${parsed.gender === 'male' ? '男' : '女'}`
+        }
+      } catch (e) {
+        return data
       }
     }
-
-    // 按时间倒序排列
-    return merged.sort((a, b) => b.timestamp - a.timestamp)
-  }, [records, cloudRecords])
-
-  useDidShow(() => {
-    loadLocalRecords()
-    loadCloudRecords()
-  })
-
-  const filteredRecords = filter === 'all' ? allRecords() : allRecords().filter(r => r.feature_type === filter)
-
-  const handleDelete = async (id: string, isFromCloud?: boolean) => {
-    if (isFromCloud) {
-      // 删除云端记录（需要云函数支持）
-      // TODO: 实现云端删除云函数
-      Taro.showToast({ title: '云端记录暂不支持删除', icon: 'none' })
-      return
-    }
-    deleteRecord(id)
-    loadLocalRecords()
+    return '查看详情'
   }
 
-  const handleBatchDelete = async () => {
-    if (selectedIds.size === 0) return
+  // 格式化云端时间
+  const formatCloudTime = (dateStr: string) => {
+    const date = new Date(dateStr)
+    const now = new Date()
+    const diff = now.getTime() - date.getTime()
+    const days = Math.floor(diff / (1000 * 60 * 60 * 24))
+    
+    if (days === 0) return '今天'
+    if (days === 1) return '昨天'
+    if (days < 7) return `${days}天前`
+    if (days < 30) return `${Math.floor(days / 7)}周前`
+    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+  }
 
-    // 检查是否有云端记录
-    const hasCloud = Array.from(selectedIds).some(id =>
-      cloudRecords.some(r => r._id === id)
+  if (loading) {
+    return (
+      <View className="flex items-center justify-center h-screen">
+        <Text className="text-gray-500">加载中...</Text>
+      </View>
     )
-    if (hasCloud) {
-      Taro.showToast({ title: '云端记录暂不支持批量删除', icon: 'none' })
-      return
-    }
-
-    deleteRecords(Array.from(selectedIds))
-    setSelectedIds(new Set())
-    setBatchMode(false)
-    loadLocalRecords()
-  }
-
-  const handleClearAll = async () => {
-    // 只清除本地记录，云端记录保留
-    clearAllRecords()
-    loadLocalRecords()
-    setShowClearDialog(false)
-    Taro.showToast({ title: '本地记录已清空', icon: 'success' })
-  }
-
-  const toggleSelect = (id: string) => {
-    const next = new Set(selectedIds)
-    if (next.has(id)) next.delete(id)
-    else next.add(id)
-    setSelectedIds(next)
-  }
-
-  const selectAll = () => {
-    if (selectedIds.size === filteredRecords.length) {
-      setSelectedIds(new Set())
-    } else {
-      setSelectedIds(new Set(filteredRecords.map(r => r.id)))
-    }
   }
 
   return (
-    <View className='min-h-screen' style={{ backgroundColor: '#F8F6F0' }}>
-      {/* 顶部操作栏 */}
-      <View className='px-5 pt-4 pb-2 flex items-center justify-between' style={{ backgroundColor: '#FFFFFF' }}>
-        <Text className='block text-lg font-bold text-[#1A1A1A]'>历史记录</Text>
+    <View className="min-h-screen bg-gray-50 p-4 pb-20">
+      {/* 标题栏 */}
+      <View className="flex items-center justify-between mb-6">
+        <Text className="text-xl font-bold text-gray-900">历史记录</Text>
         {records.length > 0 && (
-          <View className='flex items-center gap-2'>
-            {batchMode ? (
-              <>
-                <Text
-                  className='block text-xs text-[#8B7355]'
-                  onClick={selectAll}
-                >
-                  {selectedIds.size === filteredRecords.length ? '取消全选' : '全选'}
-                </Text>
-                <Text
-                  className='block text-xs text-[#999999]'
-                  onClick={() => { setBatchMode(false); setSelectedIds(new Set()) }}
-                >
-                  完成
-                </Text>
-              </>
-            ) : (
-              <Text
-                className='block text-xs text-[#999999]'
-                onClick={() => setBatchMode(true)}
-              >
-                管理
-              </Text>
-            )}
-          </View>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => setShowClearDialog(true)}
+          >
+            <Trash2 size={16} color="#ef4444" className="mr-1" />
+            <Text>清空</Text>
+          </Button>
         )}
       </View>
 
-      {/* 筛选标签 */}
-      <View className='px-5 py-3 flex gap-2' style={{ backgroundColor: '#FFFFFF' }}>
-        {FILTER_OPTIONS.map(opt => (
-          <View
-            key={opt.key}
-            className='px-4 py-1.5 rounded-full text-xs transition-colors'
-            style={{
-              backgroundColor: filter === opt.key ? '#8B7355' : '#F5F5F5',
-              color: filter === opt.key ? '#FFFFFF' : '#666666',
-            }}
-            onClick={() => setFilter(opt.key)}
-          >
-            <Text
-              className='block text-xs'
-              style={{ color: filter === opt.key ? '#FFFFFF' : '#666666' }}
+      {/* 记录列表 */}
+      {records.length === 0 ? (
+        <View className="flex flex-col items-center justify-center py-20">
+          <Clock size={48} color="#9ca3af" />
+          <Text className="block text-gray-500 mt-4">暂无历史记录</Text>
+          <Text className="block text-gray-400 text-sm mt-2">完成解读后会自动保存记录</Text>
+        </View>
+      ) : (
+        <View className="space-y-3">
+          {records.map(record => (
+            <Card
+              key={record.id}
+              className="bg-white rounded-xl shadow-sm overflow-hidden"
+              onClick={() => handleViewRecord(record)}
             >
-              {opt.label}
-            </Text>
-          </View>
-        ))}
-      </View>
-
-      {/* 批量操作栏 */}
-      {batchMode && filteredRecords.length > 0 && (
-        <View className='px-5 py-2 flex items-center justify-between' style={{ backgroundColor: '#FFFFFF', borderTopWidth: '1px', borderTopColor: '#F5F5F5' }}>
-          <Text className='block text-xs text-[#999999]'>
-            已选 {selectedIds.size} / {filteredRecords.length} 条
-          </Text>
-          <View className='flex items-center gap-3'>
-            <Text
-              className='block text-xs text-[#ef4444]'
-              onClick={() => setShowClearDialog(true)}
-            >
-              清空全部
-            </Text>
-            <Button
-              variant='destructive'
-              className='rounded-3xl'
-              disabled={selectedIds.size === 0}
-              onClick={() => setShowDeleteDialog(true)}
-            >
-              <Text className='text-white text-xs'>删除选中</Text>
-            </Button>
-          </View>
+              <CardContent className="p-4">
+                <View className="flex items-start gap-3">
+                  {/* 图标 */}
+                  <View className="flex-shrink-0 w-10 h-10 rounded-lg bg-gray-50 flex items-center justify-center">
+                    {getFeatureIcon(record.feature_type)}
+                  </View>
+                  
+                  {/* 内容 */}
+                  <View className="flex-1 min-w-0">
+                    <View className="flex items-center gap-2 mb-1">
+                      <Text className="text-sm font-semibold text-gray-900">
+                        {getFeatureName(record.feature_type)}
+                      </Text>
+                    </View>
+                    <Text className="block text-sm text-gray-600 truncate">
+                      {getInputDisplay(record)}
+                    </Text>
+                    <Text className="block text-xs text-gray-400 mt-1">
+                      {record.timeStr}
+                    </Text>
+                  </View>
+                  
+                  {/* 操作按钮 */}
+                  <View className="flex-shrink-0 flex items-center gap-2">
+                    <View className="w-8 h-8 rounded-full bg-gray-50 flex items-center justify-center">
+                      <Eye size={14} color="#6b7280" />
+                    </View>
+                    <View
+                      className="w-8 h-8 rounded-full bg-gray-50 flex items-center justify-center"
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        setDeleteId(record.id)
+                      }}
+                    >
+                      <Trash2 size={14} color="#ef4444" />
+                    </View>
+                  </View>
+                </View>
+              </CardContent>
+            </Card>
+          ))}
         </View>
       )}
 
-      {/* 记录列表 */}
-      <ScrollView scrollY style={{ height: 'calc(100vh - 180px)' }}>
-        <View className='px-5 py-3'>
-          {loadingCloud && cloudRecords.length === 0 ? (
-            <View className='flex flex-col items-center justify-center pt-20'>
-              <Cloud size={48} color='#C4A882' />
-              <Text className='block text-sm text-[#999999] mt-4'>正在加载云端记录...</Text>
-            </View>
-          ) : filteredRecords.length === 0 ? (
-            <View className='flex flex-col items-center justify-center pt-20'>
-              <Clock size={48} color='#C4A882' />
-              <Text className='block text-sm text-[#999999] mt-4'>暂无历史记录</Text>
-              <Text className='block text-xs text-[#BBBBBB] mt-1'>完成一次解读后，记录会保存在这里</Text>
-            </View>
-          ) : (
-            <View className='flex flex-col gap-3'>
-              {filteredRecords.map(record => {
-                const feature = FEATURE_LABELS[record.feature_type] || { text: '未知', color: '#999999' }
-                const isSelected = selectedIds.has(record.id)
-                return (
-                  <Card
-                    key={record.id}
-                    className='shadow-sm'
-                    style={{
-                      borderRadius: '16px',
-                      boxShadow: '0 2px 12px rgba(0,0,0,0.06)',
-                      opacity: batchMode && !isSelected ? 0.5 : 1,
-                    }}
-                    onClick={() => {
-                      if (batchMode) {
-                        toggleSelect(record.id)
-                      } else {
-                        const dataStr = encodeURIComponent(JSON.stringify(record))
-                        Taro.navigateTo({ url: `/pages/history-detail/index?data=${dataStr}` })
-                      }
-                    }}
-                  >
-                    <CardContent className='p-4'>
-                      <View className='flex items-start justify-between'>
-                        <View className='flex-1'>
-                          <View className='flex items-center gap-2 mb-2'>
-                            <Badge
-                              className='text-xs py-0.5 px-2'
-                              style={{ backgroundColor: feature.color + '20', color: feature.color }}
-                            >
-                              <Text className='text-xs' style={{ color: feature.color }}>{feature.text}</Text>
-                            </Badge>
-                            {/* 云端记录标识 */}
-                            {(record as any).isFromCloud && (
-                              <View className='flex items-center gap-0.5 px-1.5 py-0.5 rounded-full' style={{ backgroundColor: '#E8F5E9' }}>
-                                <Cloud size={10} color='#4CAF50' />
-                                <Text className='text-xs' style={{ color: '#4CAF50', fontSize: '10px' }}>云端</Text>
-                              </View>
-                            )}
-                            {/* 付费记录标识 */}
-                            {(record as any).is_paid && (
-                              <Badge className='text-xs py-0.5 px-1.5' style={{ backgroundColor: '#FFF3E0', color: '#FF9800' }}>
-                                <Text className='text-xs' style={{ color: '#FF9800', fontSize: '10px' }}>已付费</Text>
-                              </Badge>
-                            )}
-                            <Text className='block text-xs text-[#999999]'>
-                              {formatTime(record.timestamp)}
-                            </Text>
-                          </View>
-                          <Text className='block text-sm text-[#1A1A1A] leading-relaxed'>
-                            {record.result_summary}
-                          </Text>
-                          {/* 显示原始输入 */}
-                          {record.input_data && (
-                            <View className='mt-2 pt-2' style={{ borderTopWidth: '1px', borderTopColor: '#F5F5F5' }}>
-                              <Text className='block text-xs text-[#999999] mb-1'>原始输入：</Text>
-                              <Text className='block text-xs text-[#666666]'>
-                                {(() => {
-                                  try {
-                                    const input = typeof record.input_data === 'string' ? JSON.parse(record.input_data) : record.input_data
-                                    if (record.feature_type === 'birthday') {
-                                      return `${input.year || ''}年${input.month || ''}月${input.day || ''}日 ${input.gender === 'male' ? '男' : '女'}`
-                                    } else if (record.feature_type === 'phone') {
-                                      return `手机号后四位：${input.phoneLast4 || ''} ${input.gender === 'male' ? '男' : '女'}`
-                                    } else if (record.feature_type === 'name') {
-                                      return `姓名：${input.name || ''} 性别：${input.gender === 'male' ? '男' : '女'}`
-                                    } else if (record.feature_type === 'education') {
-                                      return `${input.year || ''}年${input.month || ''}月${input.day || ''}日 ${input.gender === 'male' ? '男' : '女'}`
-                                    }
-                                    return JSON.stringify(input)
-                                  } catch {
-                                    return String(record.input_data)
-                                  }
-                                })()}
-                              </Text>
-                            </View>
-                          )}
-                        </View>
-                        <View className='flex items-center gap-1 ml-2'>
-                          {batchMode ? (
-                            <View
-                              className='w-5 h-5 rounded-full border-2 flex items-center justify-center'
-                              style={{
-                                borderColor: isSelected ? '#8B7355' : '#C4A882',
-                                backgroundColor: isSelected ? '#8B7355' : 'transparent',
-                              }}
-                            >
-                              {isSelected && <Text className='block text-white text-xs'>✓</Text>}
-                            </View>
-                          ) : (
-                            <ChevronRight size={16} color='#C4A882' />
-                          )}
-                        </View>
-                      </View>
-                      {!batchMode && (
-                        <View className='mt-2 pt-2 flex justify-end' style={{ borderTopWidth: '1px', borderTopColor: '#F5F5F5' }}>
-                          <View
-                            className='flex items-center gap-1 px-2 py-1 rounded-full active:opacity-60'
-                            onClick={(e) => {
-                              e.stopPropagation()
-                              handleDelete(record.id, (record as any).isFromCloud)
-                            }}
-                          >
-                            <Trash2 size={12} color='#ef4444' />
-                            <Text className='block text-xs text-[#ef4444]'>删除</Text>
-                          </View>
-                        </View>
-                      )}
-                    </CardContent>
-                  </Card>
-                )
-              })}
-            </View>
-          )}
-        </View>
-      </ScrollView>
+      {/* 删除确认对话框 */}
+      <AlertDialog open={deleteId !== null} onOpenChange={(open) => !open && setDeleteId(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>确认删除</AlertDialogTitle>
+            <AlertDialogDescription>
+              删除后无法恢复，确定要删除这条记录吗？
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>取消</AlertDialogCancel>
+            <AlertDialogAction onClick={() => deleteId && handleDelete(deleteId)}>
+              删除
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
-      {/* Clear all confirmation */}
-      <Dialog open={showClearDialog} onOpenChange={setShowClearDialog}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>
-              <Text>确认清空</Text>
-            </DialogTitle>
-          </DialogHeader>
-          <Text className='block text-sm text-[#666666] py-2'>
-            确定要清空所有本地历史记录吗？云端付费记录将保留。此操作不可恢复。
-          </Text>
-          <DialogFooter>
-            <Button variant='outline' className='border-[#C4A882] text-[#8B7355] rounded-3xl' onClick={() => setShowClearDialog(false)}>
-              <Text>取消</Text>
-            </Button>
-            <Button variant='destructive' className='rounded-3xl' onClick={handleClearAll}>
-              <Text className='text-white'>确认清空</Text>
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* Batch delete confirmation */}
-      <Dialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>
-              <Text>确认删除</Text>
-            </DialogTitle>
-          </DialogHeader>
-          <Text className='block text-sm text-[#666666] py-2'>
-            确定要删除选中的 {selectedIds.size} 条记录吗？
-          </Text>
-          <DialogFooter>
-            <Button variant='outline' className='border-[#C4A882] text-[#8B7355] rounded-3xl' onClick={() => setShowDeleteDialog(false)}>
-              <Text>取消</Text>
-            </Button>
-            <Button variant='destructive' className='rounded-3xl' onClick={handleBatchDelete}>
-              <Text className='text-white'>确认删除</Text>
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      {/* 清空确认对话框 */}
+      <AlertDialog open={showClearDialog} onOpenChange={setShowClearDialog}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>确认清空</AlertDialogTitle>
+            <AlertDialogDescription>
+              将删除所有本地历史记录（云端记录不受影响），确定要清空吗？
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>取消</AlertDialogCancel>
+            <AlertDialogAction onClick={handleClearAll}>
+              清空
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </View>
   )
 }
