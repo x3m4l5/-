@@ -217,11 +217,11 @@ export function calculatePhoneNumber(
   const digits = clean.split('').map(Number)
 
   // 2. 逆序映射：D=第一位, C=第二位, B=第三位, A=第四位
-  // 0转换为5
-  const D = digits[0] === 0 ? 5 : digits[0]
-  const C = digits[1] === 0 ? 5 : digits[1]
-  const B = digits[2] === 0 ? 5 : digits[2]
-  const A = digits[3] === 0 ? 5 : digits[3]
+  // 0 保留为 0（伤官/女儿），不转换为 5
+  const D = digits[0]
+  const C = digits[1]
+  const B = digits[2]
+  const A = digits[3]
 
   // 4. E~P（与生日相同）
   const E = root(A + B)
