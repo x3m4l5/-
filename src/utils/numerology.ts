@@ -223,9 +223,14 @@ export function calculatePhoneNumber(
   const B = digits[2]
   const A = digits[3]
 
-  // 4. E~P（与生日相同）
-  const E = root(A + B)
-  const F = root(C + D)
+  // 4. 数字根计算时0当5算（显示保持0）
+  const calcA = A === 0 ? 5 : A
+  const calcB = B === 0 ? 5 : B
+  const calcC = C === 0 ? 5 : C
+  const calcD = D === 0 ? 5 : D
+
+  const E = root(calcA + calcB)
+  const F = root(calcC + calcD)
   const G = root(E + F)
 
   const H = root(A + E)
