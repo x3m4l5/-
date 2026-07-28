@@ -275,7 +275,8 @@ export default function HistoryPage() {
                       if (batchMode) {
                         toggleSelect(record.id)
                       } else {
-                        Taro.navigateTo({ url: `/pages/history-detail/index?id=${record.id}` })
+                        const dataStr = encodeURIComponent(JSON.stringify(record))
+                        Taro.navigateTo({ url: `/pages/history-detail/index?data=${dataStr}` })
                       }
                     }}
                   >
@@ -309,6 +310,31 @@ export default function HistoryPage() {
                           <Text className='block text-sm text-[#1A1A1A] leading-relaxed'>
                             {record.result_summary}
                           </Text>
+                          {/* 显示原始输入 */}
+                          {record.input_data && (
+                            <View className='mt-2 pt-2' style={{ borderTopWidth: '1px', borderTopColor: '#F5F5F5' }}>
+                              <Text className='block text-xs text-[#999999] mb-1'>原始输入：</Text>
+                              <Text className='block text-xs text-[#666666]'>
+                                {(() => {
+                                  try {
+                                    const input = typeof record.input_data === 'string' ? JSON.parse(record.input_data) : record.input_data
+                                    if (record.feature_type === 'birthday') {
+                                      return `${input.year || ''}年${input.month || ''}月${input.day || ''}日 ${input.gender === 'male' ? '男' : '女'}`
+                                    } else if (record.feature_type === 'phone') {
+                                      return `手机号后四位：${input.phoneLast4 || ''} ${input.gender === 'male' ? '男' : '女'}`
+                                    } else if (record.feature_type === 'name') {
+                                      return `姓名：${input.name || ''} 性别：${input.gender === 'male' ? '男' : '女'}`
+                                    } else if (record.feature_type === 'education') {
+                                      return `${input.year || ''}年${input.month || ''}月${input.day || ''}日 ${input.gender === 'male' ? '男' : '女'}`
+                                    }
+                                    return JSON.stringify(input)
+                                  } catch {
+                                    return String(record.input_data)
+                                  }
+                                })()}
+                              </Text>
+                            </View>
+                          )}
                         </View>
                         <View className='flex items-center gap-1 ml-2'>
                           {batchMode ? (
