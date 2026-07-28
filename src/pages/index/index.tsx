@@ -1,6 +1,6 @@
 import { useState, useRef, useCallback, useEffect } from 'react'
-import { View, Text, ScrollView } from '@tarojs/components'
-import Taro, { useDidShow } from '@tarojs/taro'
+import { View, Text, ScrollView, Button as TaroButton } from '@tarojs/components'
+import Taro, { useDidShow, useShareAppMessage, useRouter } from '@tarojs/taro'
 import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
@@ -35,6 +35,8 @@ const GRID_ITEMS = [
 ]
 
 export default function Index() {
+  const router = useRouter()
+  
   // 生日输入
   const [year, setYear] = useState('')
   const [month, setMonth] = useState('')
@@ -54,6 +56,73 @@ export default function Index() {
   const [eduMonth, setEduMonth] = useState('')
   const [eduDay, setEduDay] = useState('')
   const [eduGender, setEduGender] = useState('男')
+
+  // 分享功能 - 必须在页面顶层调用
+  useShareAppMessage(() => {
+    let sharePath = '/pages/index/index'
+    let shareTitle = '文影数理盘 - 数字密码解读'
+    
+    if (showResult && result) {
+      const params: string[] = ['shared=1']
+      if (inputType === 'birthday' && year && month && day) {
+        params.push(`type=birthday&year=${year}&month=${month}&day=${day}&gender=${gender}`)
+        shareTitle = `我的生日数理解读 - ${year}年${month}月${day}日`
+      } else if (inputType === 'phone' && phoneDigit) {
+        params.push(`type=phone&digits=${phoneDigit}&gender=${phoneGender}`)
+        shareTitle = `我的手机号后四位解读 - ${phoneDigit}`
+      } else if (inputType === 'name' && nameInput) {
+        params.push(`type=name&name=${encodeURIComponent(nameInput)}&gender=${nameGender}`)
+        shareTitle = `我的姓名数理解读 - ${nameInput}`
+      }
+      sharePath = `/pages/index/index?${params.join('&')}`
+    }
+    
+    return {
+      title: shareTitle,
+      path: sharePath,
+    }
+  })
+
+  // 处理分享进入 - 从分享链接还原结果
+  useEffect(() => {
+    const params = router.params
+    if (params.shared === '1' && params.type) {
+      const type = params.type
+      const g = params.gender || '男'
+      
+      setTimeout(() => {
+        if (type === 'birthday' && params.year && params.month && params.day) {
+          setYear(params.year)
+          setMonth(params.month)
+          setDay(params.day)
+          setGender(g)
+          const y = parseInt(params.year)
+          const m = parseInt(params.month)
+          const d = parseInt(params.day)
+          if (y && m && d) {
+            const r = calculateLifeCode(y, m, d, g)
+            setResult(r)
+            setInputType('birthday')
+            setShowResult(true)
+          }
+        } else if (type === 'phone' && params.digits) {
+          setPhoneDigit(params.digits)
+          setPhoneGender(g)
+          const r = calculatePhoneNumber(params.digits, g)
+          setResult(r)
+          setInputType('phone')
+          setShowResult(true)
+        } else if (type === 'name' && params.name) {
+          setNameInput(params.name)
+          setNameGender(g)
+          const r = calculateName(params.name, g)
+          setResult(r)
+          setInputType('name')
+          setShowResult(true)
+        }
+      }, 300)
+    }
+  }, [router.params])
 
   // 计算结果
   const [result, setResult] = useState<any>(null)
@@ -198,7 +267,7 @@ export default function Index() {
   }, [])
 
   // 保存历史（本地 + 云端）
-  const saveHistory = useCallback((type: string, input: string, resultData: any) => {
+  const saveHistory = useCallback((type: string, input: string, resultData: any, isPaid = false) => {
     const summaryParts: string[] = []
     if (resultData?.codes) {
       summaryParts.push(`联合码: ${resultData.codes.slice(0, 3).join('/')}`)
@@ -217,6 +286,7 @@ export default function Index() {
       input_data: input,
       result_summary: summary,
       result: resultData,
+      isPaid,
     })
 
     // 同步到云端（付费记录持久化）
@@ -224,7 +294,7 @@ export default function Index() {
       feature_type: type as 'birthday' | 'phone' | 'name' | 'education',
       input_data: input,
       result_summary: summary,
-      is_paid: false, // 默认免费，付费后更新为 true
+      is_paid: isPaid,
     }).catch(err => {
       console.warn('[History] 云端保存失败:', err)
     })
@@ -307,7 +377,7 @@ export default function Index() {
       setInputType('education')
       setShowResult(true)
       finishProgress()
-      saveHistory('education', `${y}年${m}月${d}日`, r)
+      saveHistory('education', `${y}年${m}月${d}日`, r, true)
     }, 800)
   }, [eduYear, eduMonth, eduDay, eduGender, startProgress, finishProgress, saveHistory])
 
@@ -974,6 +1044,17 @@ export default function Index() {
                 })()}
               </View>
             ))}
+
+            {/* 分享按钮 */}
+            <View className='mt-6 mb-4'>
+              <TaroButton
+                openType='share'
+                className='w-full rounded-xl py-3 text-base font-semibold border-0'
+                style={{ backgroundColor: '#8B7355', color: '#FFFFFF' }}
+              >
+                <Text className='text-white text-base'>分享给好友</Text>
+              </TaroButton>
+            </View>
 
             {/* 回到顶部按钮 */}
             {showScrollTop && (

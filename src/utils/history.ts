@@ -10,6 +10,7 @@ export interface HistoryRecord {
   input_data: string
   result_summary: string
   result: any
+  isPaid?: boolean
 }
 
 const HISTORY_KEY = 'numerology_history_v3'
@@ -60,6 +61,7 @@ export function saveRecord(params: {
   input_data: string
   result_summary: string
   result: any
+  isPaid?: boolean
 }): HistoryRecord | null {
   try {
     const records = getAllRecords()
@@ -72,6 +74,7 @@ export function saveRecord(params: {
       input_data: params.input_data,
       result_summary: params.result_summary,
       result: params.result,
+      isPaid: params.isPaid,
     }
     const newRecords = [record, ...records].slice(0, MAX_RECORDS)
     Taro.setStorageSync(HISTORY_KEY, JSON.stringify(newRecords))

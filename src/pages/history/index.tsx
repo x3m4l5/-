@@ -45,11 +45,10 @@ export default function HistoryPage() {
     Taro.showToast({ title: '已清空', icon: 'success' })
   }, [])
 
-  // 查看详情 - 传递完整记录数据
+  // 查看详情 - 传递记录 id
   const handleViewRecord = useCallback((record: HistoryRecord) => {
-    const dataStr = encodeURIComponent(JSON.stringify(record))
     Taro.navigateTo({
-      url: `/pages/history-detail/index?data=${dataStr}`
+      url: `/pages/history-detail/index?id=${record.id}`
     })
   }, [])
 
@@ -75,29 +74,12 @@ export default function HistoryPage() {
     }
   }
 
-  // 获取简要信息（从 result 中提取关键信息）
+  // 获取简要信息 - 显示用户原始输入
   const getSummary = (record: HistoryRecord): string => {
-    const r = record.result
-    if (!r) return record.result_summary || '查看详情'
-    
-    // 生日/教育方案：显示主性格数字和标签
-    if (r.masterNum !== undefined) {
-      const tag = r.masterTag || ''
-      return `主性格 ${r.masterNum}${tag ? ' · ' + tag : ''}`
+    // 直接显示用户输入的原始数据
+    if (record.input_data) {
+      return record.input_data
     }
-    
-    // 手机号：显示联合码和解读
-    if (r.codes && r.codes.length > 0) {
-      const firstCode = r.codes[0]
-      const interpretation = r.interpretations?.[0] || ''
-      return `${firstCode} ${interpretation ? '- ' + interpretation.slice(0, 20) : ''}`
-    }
-    
-    // 姓名：显示姓名和主性格
-    if (r.name) {
-      return `${r.name} · 主性格 ${r.masterNum || '?'}`
-    }
-    
     return record.result_summary || '查看详情'
   }
 
@@ -180,6 +162,11 @@ export default function HistoryPage() {
                         <Text className="block text-sm font-semibold text-[#1A1A1A]">
                           {getFeatureName(record.feature_type)}
                         </Text>
+                        {record.isPaid && (
+                          <View className="px-2 py-0.5 rounded-full bg-[#FF8C6B]">
+                            <Text className="text-xs text-white">付费</Text>
+                          </View>
+                        )}
                       </View>
                       <Text className="block text-sm text-[#666] truncate">
                         {getSummary(record)}

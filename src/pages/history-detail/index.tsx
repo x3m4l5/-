@@ -14,11 +14,18 @@ import {
 import { combinedCodesFull, unionCode81 } from '@/utils/numerology-data'
 import { eduKnowledge } from '@/utils/edu-knowledge'
 import DigitalDisk from '@/components/DigitalDisk'
-import type { HistoryRecord } from '@/utils/history'
+import { getRecordById, type HistoryRecord } from '@/utils/history'
 
 export default function HistoryDetailPage() {
   const router = useRouter()
   const [record] = useState<HistoryRecord | null>(() => {
+    // 优先通过 id 查询本地存储
+    const id = router.params.id
+    if (id) {
+      const r = getRecordById(id)
+      if (r) return r
+    }
+    // 兼容旧方式：通过 data 参数传递完整数据
     const dataStr = router.params.data
     if (dataStr) {
       try {
