@@ -1210,17 +1210,8 @@ export default function Index() {
               </Text>
 
               <ScrollView scrollY style={{ maxHeight: '50vh' }}>
-                <Text className='block text-sm text-[#666666] leading-relaxed mb-3'>
-                  文影数理盘融汇东方易经卦象、传统命理智慧，结合西方数字心理学体系，搭建一套立体的人性解读工具。
-                </Text>
-                <Text className='block text-sm text-[#666666] leading-relaxed mb-3'>
-                  系统支持多元信息录入分析：输入出生年月日，即可解析先天性格特质、成长发展轨迹；核心功能文影生辰专属教育方案，专为亲子教育打造，依据先天特质梳理孩子性格特点、发掘天赋优势，规划学习培养方向、长远事业发展，梳理一生成长课题，实现因材施教。
-                </Text>
-                <Text className='block text-sm text-[#666666] leading-relaxed mb-3'>
-                  同时支持手机号码录入解析性格特征，多维度参考，读懂内在思维模式。
-                </Text>
                 <Text className='block text-sm text-[#666666] leading-relaxed mb-4'>
-                  区别于单一理论体系，文影数理盘融合中西理论，跳出片面解读，清晰看见先天潜能与性格短板，为家庭教育、个人成长提供清晰可行的参考方向。
+                  文影数理盘融汇东方易经卦象、传统命理智慧，结合西方数字心理学体系，搭建一套立体的人性解读工具。系统支持多元信息录入分析：输入出生年月日，即可解析先天性格特质、成长发展轨迹；核心功能文影生辰专属教育方案，专为亲子教育打造，依据先天特质梳理孩子性格特点、发掘天赋优势，规划学习培养方向、长远事业发展，梳理一生成长课题，实现因材施教。同时支持手机号码录入解析性格特征，多维度参考，读懂内在思维模式。区别于单一理论体系，文影数理盘融合中西理论，跳出片面解读，清晰看见先天潜能与性格短板，为家庭教育、个人成长提供清晰可行的参考方向。
                 </Text>
               </ScrollView>
             </View>
@@ -1277,26 +1268,8 @@ export default function Index() {
               </Text>
 
               <ScrollView scrollY style={{ maxHeight: '50vh' }}>
-                <Text className='block text-sm text-[#666666] leading-relaxed mb-3'>
-                  教育的核心，始于读懂孩子本身。每个孩子的天性独一无二，照搬大众化养育模式，极易错失培养时机、造成亲子隔阂。本文影数字盘，只需录入孩子出生年月日，依托专属数理体系完成深度拆解，围绕五大核心维度定制全套个性化教育方案。
-                </Text>
-                <Text className='block text-sm text-[#666666] leading-relaxed mb-1'>
-                  一、剖析整体性格特点，摸清内在处事模式与情绪特质；
-                </Text>
-                <Text className='block text-sm text-[#666666] leading-relaxed mb-1'>
-                  二、锁定核心天赋优势，明确孩子与生俱来的擅长领域；
-                </Text>
-                <Text className='block text-sm text-[#666666] leading-relaxed mb-1'>
-                  三、制定专属学习规划与落地培养方式，适配自身特质高效提升；
-                </Text>
-                <Text className='block text-sm text-[#666666] leading-relaxed mb-1'>
-                  四、提前铺垫长期事业发展方向，做好成长长线布局；
-                </Text>
-                <Text className='block text-sm text-[#666666] leading-relaxed mb-3'>
-                  五、梳理阶段性成长课题，提前规避性格短板与成长隐患。
-                </Text>
                 <Text className='block text-sm text-[#666666] leading-relaxed mb-4'>
-                  全程顺应天性因材施教，告别盲目焦虑式育儿，让家庭教育有据可依、方向清晰，最大化释放孩子潜能，打造贴合个人特质的完整成长路径。
+                  教育的核心，始于读懂孩子本身。每个孩子的天性独一无二，照搬大众化养育模式，极易错失培养时机、造成亲子隔阂。本文影数字盘，只需录入孩子出生年月日，依托专属数理体系完成深度拆解，围绕五大核心维度定制全套个性化教育方案。一、剖析整体性格特点，摸清内在处事模式与情绪特质；二、锁定核心天赋优势，明确孩子与生俱来的擅长领域；三、制定专属学习规划与落地培养方式，适配自身特质高效提升；四、提前铺垫长期事业发展方向，做好成长长线布局；五、梳理阶段性成长课题，提前规避性格短板与成长隐患。全程顺应天性因材施教，告别盲目焦虑式育儿，让家庭教育有据可依、方向清晰，最大化释放孩子潜能，打造贴合个人特质的完整成长路径。
                 </Text>
               </ScrollView>
             </View>
