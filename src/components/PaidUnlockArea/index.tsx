@@ -30,25 +30,42 @@ export default function PaidUnlockArea({ contentRef, onPaid }: PaidUnlockAreaPro
     checkPaidStatus()
   }, [contentRef])
 
-  // 检查用户是否已付费（回看判定）
+  // 检查用户是否已付费（回看判定：单码 + 会员）
   const checkPaidStatus = async () => {
     try {
       const openid = getOpenid()
       if (!openid) return
 
+      // 1. 先查单码购买记录（history_records）
       const db = getCloudDB()
-      if (!db) return
+      if (db) {
+        const historyRes = await db.collection('history_records').where({
+          openid,
+          content_ref: contentRef,
+          paid_tier: 'single',
+        }).get()
 
-      // 查询历史记录，看是否已购买过本次解读
-      const historyRes = await db.collection('history_records').where({
-        openid,
-        content_ref: contentRef,
-        paid_tier: 'single',
-      }).get()
+        if (historyRes.data && historyRes.data.length > 0) {
+          setIsPaid(true)
+          loadPaidContent()
+          return
+        }
+      }
 
-      if (historyRes.data && historyRes.data.length > 0) {
-        setIsPaid(true)
-        loadPaidContent()
+      // 2. 再查会员状态（后端接口 /api/payment/benefits/status）
+      const statusRes = await Network.request({
+        url: '/api/payment/benefits/status',
+        method: 'GET',
+        data: { openid },
+      })
+
+      if (statusRes.data?.code === 200 && statusRes.data?.data) {
+        const { isActive } = statusRes.data.data
+        if (isActive) {
+          // 会员有效期内，任意码可解锁
+          setIsPaid(true)
+          loadPaidContent()
+        }
       }
     } catch (err) {
       console.error('[PaidUnlockArea] checkPaidStatus error:', err)

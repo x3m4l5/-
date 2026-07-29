@@ -1,5 +1,6 @@
-import { Controller, Post, Body, Headers, HttpCode, HttpStatus, Logger } from '@nestjs/common';
+import { Controller, Post, Get, Body, Headers, HttpCode, HttpStatus, Logger, Query } from '@nestjs/common';
 import { PaymentService, ProductType, PRODUCT_PRICES } from './payment.service';
+import { getMembershipStatus } from './benefits.repository';
 
 @Controller('payment')
 export class PaymentController {
@@ -149,6 +150,29 @@ export class PaymentController {
       code: 200,
       msg: 'success',
       data: benefits,
+    };
+  }
+
+  /**
+   * 查询会员状态（用于回看判定）
+   * GET /api/payment/benefits/status?openid=xxx
+   */
+  @Get('benefits/status')
+  async getBenefitsStatus(@Query('openid') openid: string) {
+    if (!openid) {
+      return {
+        code: 400,
+        msg: 'openid is required',
+        data: null,
+      };
+    }
+
+    const status = await getMembershipStatus(openid);
+    
+    return {
+      code: 200,
+      msg: 'success',
+      data: status,
     };
   }
 }

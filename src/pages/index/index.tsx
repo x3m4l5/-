@@ -305,15 +305,17 @@ export default function Index() {
       isPaid,
     })
 
-    // 同步到云端（付费记录持久化）
-    saveHistoryToCloud({
-      feature_type: type as 'birthday' | 'phone' | 'name' | 'education',
-      input_data: input,
-      result_summary: summary,
-      is_paid: isPaid,
-    }).catch(err => {
-      console.warn('[History] 云端保存失败:', err)
-    })
+    // 仅付费记录同步到云端（免费记录仅本地存储）
+    if (isPaid) {
+      saveHistoryToCloud({
+        feature_type: type as 'birthday' | 'phone' | 'name' | 'education',
+        input_data: input,
+        result_summary: summary,
+        is_paid: isPaid,
+      }).catch(err => {
+        console.warn('[History] 云端保存失败:', err)
+      })
+    }
   }, [])
 
   // 滚动处理

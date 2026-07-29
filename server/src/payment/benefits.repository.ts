@@ -60,6 +60,40 @@ export async function saveUserBenefits(benefits: UserBenefits): Promise<void> {
 }
 
 /**
+ * 查询用户会员状态（用于回看判定）
+ * 返回 membershipType + expireAt + isActive
+ */
+export async function getMembershipStatus(openid: string): Promise<{
+  membershipType: string | null;
+  expireAt: number | null;
+  isActive: boolean;
+}> {
+  const pool = getPool();
+  const [rows] = await pool.execute(
+    `SELECT membership_type, membership_expire_at 
+     FROM user_benefits 
+     WHERE openid = ? AND membership_type IN ('monthly', 'yearly') AND membership_expire_at > NOW()`,
+    [openid]
+  );
+  
+  if (Array.isArray(rows) && rows.length > 0) {
+    const row = rows[0] as any;
+    const expireAt = new Date(row.membership_expire_at).getTime();
+    return {
+      membershipType: row.membership_type,
+      expireAt,
+      isActive: expireAt > Date.now(),
+    };
+  }
+  
+  return {
+    membershipType: null,
+    expireAt: null,
+    isActive: false,
+  };
+}
+
+/**
  * 原子扣减单次解读次数
  * 使用事务 + SELECT FOR UPDATE 保证并发安全
  */
