@@ -14,6 +14,7 @@ export interface Order {
   createdAt: number;
   paidAt?: number;
   wxTransactionId?: string;
+  contentRef?: string; // 单码订单的联合码
 }
 
 /**
@@ -37,6 +38,7 @@ export async function getOrder(orderId: string): Promise<Order | null> {
       createdAt: row.created_at,
       paidAt: row.paid_at || undefined,
       wxTransactionId: row.wx_transaction_id || undefined,
+      contentRef: row.content_ref || undefined,
     };
   }
   return null;
@@ -48,8 +50,8 @@ export async function getOrder(orderId: string): Promise<Order | null> {
 export async function saveOrder(order: Order): Promise<void> {
   const pool = getPool();
   await pool.execute(
-    `INSERT INTO orders (order_id, openid, product_type, amount, status, created_at, paid_at, wx_transaction_id)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    `INSERT INTO orders (order_id, openid, product_type, amount, status, created_at, paid_at, wx_transaction_id, content_ref)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON DUPLICATE KEY UPDATE
        status = VALUES(status),
        paid_at = VALUES(paid_at),
@@ -63,6 +65,7 @@ export async function saveOrder(order: Order): Promise<void> {
       order.createdAt,
       order.paidAt || null,
       order.wxTransactionId || null,
+      order.contentRef || null,
     ]
   );
 }
@@ -134,5 +137,19 @@ export async function getOrdersByOpenid(openid: string): Promise<Order[]> {
     createdAt: row.created_at,
     paidAt: row.paid_at || undefined,
     wxTransactionId: row.wx_transaction_id || undefined,
+    contentRef: row.content_ref || undefined,
   }));
+}
+
+/**
+ * 检查指定 openid + contentRef 的订单是否已退款
+ */
+export async function isContentRefRefunded(openid: string, contentRef: string): Promise<boolean> {
+  const pool = getPool();
+  const [rows] = await pool.execute(
+    `SELECT status FROM orders WHERE openid = ? AND content_ref = ? AND status = 'refunded' LIMIT 1`,
+    [openid, contentRef]
+  );
+  
+  return Array.isArray(rows) && rows.length > 0;
 }

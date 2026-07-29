@@ -1,6 +1,6 @@
 import { Controller, Post, Get, Body, Headers, HttpCode, HttpStatus, Logger, Query } from '@nestjs/common';
 import { PaymentService, ProductType, PRODUCT_PRICES } from './payment.service';
-import { getMembershipStatus } from './benefits.repository';
+import { getMembershipStatus, isContentRefRefunded } from './orders.repository';
 
 @Controller('payment')
 export class PaymentController {
@@ -213,5 +213,24 @@ export class PaymentController {
       msg: result.message,
       data: result,
     };
+  }
+
+  /**
+   * 查询指定联合码是否已退款（用于前端回看判定）
+   */
+  @Get('order/refund-status')
+  async getRefundStatus(
+    @Headers('x-wx-openid') openid: string,
+    @Query('contentRef') contentRef: string
+  ) {
+    if (!openid) {
+      return { code: 400, msg: 'openid is required (from cloud gateway)', data: null };
+    }
+    if (!contentRef) {
+      return { code: 400, msg: 'contentRef is required', data: null };
+    }
+    
+    const isRefunded = await isContentRefRefunded(openid, contentRef);
+    return { code: 0, msg: 'success', data: { isRefunded } };
   }
 }

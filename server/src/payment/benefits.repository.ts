@@ -121,26 +121,19 @@ export async function revokeMembership(openid: string, reason: string): Promise<
 /**
  * 撤销单码权益（单码退款）
  * 只减 single_count，不动会员字段
- * 同时标记 history_records 中对应记录为已退款
+ * 注意：history_records 在云开发文档库，前端直连，后端无法直接 UPDATE
+ * 退款状态以后端 orders 表 status='refunded' 为准
  */
 export async function revokeSingleCount(openid: string, contentRef: string, reason: string): Promise<boolean> {
   const pool = getPool();
   
-  // 1. 扣减 single_count（最小为0）
+  // 扣减 single_count（最小为0）
   const [countResult] = await pool.execute(
     `UPDATE user_benefits 
      SET single_count = GREATEST(single_count - 1, 0),
          updated_at = NOW()
      WHERE openid = ? AND single_count > 0`,
     [openid]
-  );
-  
-  // 2. 标记 history_records 中对应记录为已退款
-  await pool.execute(
-    `UPDATE history_records 
-     SET is_paid = 0, is_refunded = 1, updated_at = NOW()
-     WHERE _openid = ? AND content_ref = ? AND paid_tier = 'single'`,
-    [openid, contentRef]
   );
   
   const affectedRows = (countResult as any).affectedRows;

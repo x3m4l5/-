@@ -30,7 +30,7 @@ export default function PaidUnlockArea({ contentRef, onPaid }: PaidUnlockAreaPro
     checkPaidStatus()
   }, [contentRef])
 
-  // 检查用户是否已付费（回看判定：单码 + 会员）
+  // 检查用户是否已付费（回看判定：单码 + 会员 + 退款校验）
   const checkPaidStatus = async () => {
     try {
       // 1. 先查单码购买记录（history_records）
@@ -45,14 +45,32 @@ export default function PaidUnlockArea({ contentRef, onPaid }: PaidUnlockAreaPro
           }).get()
 
           if (historyRes.data && historyRes.data.length > 0) {
-            setIsPaid(true)
-            loadPaidContent()
-            return
+            // 2. 单码有购买记录，再查后端是否已退款
+            const refundRes = await Network.request({
+              url: `/api/payment/order/refund-status?contentRef=${contentRef}`,
+              method: 'GET',
+            })
+
+            if (refundRes.data?.code === 200 && refundRes.data?.data) {
+              const { isRefunded } = refundRes.data.data
+              if (!isRefunded) {
+                // 有购买记录且未退款，解锁
+                setIsPaid(true)
+                loadPaidContent()
+                return
+              }
+              // 已退款，不解锁，继续查会员
+            } else {
+              // 查询失败，默认未退款（保守策略）
+              setIsPaid(true)
+              loadPaidContent()
+              return
+            }
           }
         }
       }
 
-      // 2. 再查会员状态（后端接口 /api/payment/benefits/status）
+      // 3. 再查会员状态（后端接口 /api/payment/benefits/status）
       // 云托管自动注入 X-WX-OPENID header，前端不传 openid
       const statusRes = await Network.request({
         url: '/api/payment/benefits/status',

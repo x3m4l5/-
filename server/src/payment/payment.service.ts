@@ -28,6 +28,7 @@ interface CreateOrderParams {
   openid: string;
   productType: ProductType;
   outTradeNo: string;
+  contentRef?: string;  // 单码订单的联合码
 }
 
 // 订单状态
@@ -92,7 +93,7 @@ export class PaymentService implements OnModuleInit {
    * 创建订单（持久化到 MySQL）
    */
   async createOrderRecord(params: CreateOrderParams): Promise<Order> {
-    const { openid, productType, outTradeNo } = params;
+    const { openid, productType, outTradeNo, contentRef } = params;
     const product = PRODUCT_PRICES[productType];
 
     const order: Order = {
@@ -102,6 +103,7 @@ export class PaymentService implements OnModuleInit {
       amount: product.price,
       status: OrderStatus.PENDING,
       createdAt: new Date(),
+      contentRef,
     };
 
     // 持久化到 MySQL
@@ -113,8 +115,9 @@ export class PaymentService implements OnModuleInit {
         amount: product.price,
         status: OrderStatus.PENDING,
         createdAt: Date.now(),
+        contentRef,
       });
-      this.logger.log(`订单已持久化：${outTradeNo}, 用户：${openid}, 商品：${product.name}`);
+      this.logger.log(`订单已持久化：${outTradeNo}, 用户：${openid}, 商品：${product.name}${contentRef ? `, 联合码：${contentRef}` : ''}`);
     } catch (err) {
       this.logger.warn('MySQL 写入失败，使用内存存储', err.message);
     }
@@ -284,8 +287,8 @@ export class PaymentService implements OnModuleInit {
       console.log(`[AUDIT] revokeMembership: openid=${openid}, orderId=${orderId}, revoked=${revoked}`);
     } else if (order.productType === 'single') {
       // 单码：只减 single_count，不动会员字段
-      // contentRef 从订单的 metadata 或 history_records 反查
-      const contentRef = order.metadata?.contentRef || await this.getContentRefFromHistory(openid, orderId);
+      // contentRef 优先从订单记录读取，其次从 metadata 读取
+      const contentRef = order.contentRef || order.metadata?.contentRef;
       if (contentRef) {
         revoked = await benefitsRepo.revokeSingleCount(openid, contentRef, `refund:${orderId}:${reason}`);
         console.log(`[AUDIT] revokeSingleCount: openid=${openid}, orderId=${orderId}, contentRef=${contentRef}, revoked=${revoked}`);
@@ -303,34 +306,6 @@ export class PaymentService implements OnModuleInit {
       console.log(`[AUDIT] refundOrder warning: openid=${openid}, orderId=${orderId}, no benefits to revoke`);
       return { success: true, message: '退款成功，但用户无权益记录' };
     }
-  }
-
-  /**
-   * 从 history_records 反查 contentRef（单码订单退款时使用）
-   */
-  private async getContentRefFromHistory(openid: string, orderId: string): Promise<string | null> {
-    // 简化实现：从 history_records 中查找最近的单码付费记录
-    // 实际应该有更精确的关联（如订单ID关联）
-    try {
-      const { getCloudDB } = await import('../../utils/cloud');
-      const db = getCloudDB();
-      const res = await db.collection('history_records')
-        .where({
-          _openid: openid,
-          paid_tier: 'single',
-          is_paid: true,
-        })
-        .orderBy('created_at', 'desc')
-        .limit(1)
-        .get();
-      
-      if (res.data && res.data.length > 0) {
-        return res.data[0].content_ref || null;
-      }
-    } catch (err) {
-      console.error('[refundOrder] getContentRefFromHistory error:', err);
-    }
-    return null;
   }
 
   /**
