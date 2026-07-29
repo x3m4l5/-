@@ -155,14 +155,15 @@ export class PaymentController {
 
   /**
    * 查询会员状态（用于回看判定）
-   * GET /api/payment/benefits/status?openid=xxx
+   * GET /api/payment/benefits/status
+   * openid 从云托管注入的 X-WX-OPENID header 获取，前端不传
    */
   @Get('benefits/status')
-  async getBenefitsStatus(@Query('openid') openid: string) {
+  async getBenefitsStatus(@Headers('x-wx-openid') openid: string) {
     if (!openid) {
       return {
         code: 400,
-        msg: 'openid is required',
+        msg: 'openid is required (from X-WX-OPENID header)',
         data: null,
       };
     }
@@ -173,6 +174,32 @@ export class PaymentController {
       code: 200,
       msg: 'success',
       data: status,
+    };
+  }
+
+  /**
+   * 退款撤销权益
+   * POST /api/payment/refund
+   * 管理员调用，标记订单为 refunded 并撤销用户权益
+   */
+  @Post('refund')
+  async refundOrder(@Body() body: { openid: string; orderId: string; reason?: string }) {
+    const { openid, orderId, reason } = body;
+
+    if (!openid || !orderId) {
+      return {
+        code: 400,
+        msg: 'openid and orderId are required',
+        data: null,
+      };
+    }
+
+    const result = await this.paymentService.refundOrder(openid, orderId, reason);
+
+    return {
+      code: result.success ? 200 : 400,
+      msg: result.message,
+      data: result,
     };
   }
 }

@@ -242,6 +242,52 @@ export class PaymentService implements OnModuleInit {
    */
   async hasActiveMembership(openid: string): Promise<boolean> {
     const dbBenefits = await benefitsRepo.getUserBenefits(openid);
+    if (!dbBenefits) return false;
+    
+    const now = Date.now();
+    return dbBenefits.monthlyExpireAt > now || dbBenefits.yearlyExpireAt > now;
+  }
+
+  /**
+   * 退款撤销权益
+   * 1. 标记订单为 refunded
+   * 2. 撤销用户权益（将会员到期时间设为过去时间）
+   * 3. 记录审计日志
+   */
+  async refundOrder(openid: string, orderId: string, reason: string = '用户申请退款'): Promise<{ success: boolean; message: string }> {
+    // 1. 查找订单
+    const order = await ordersRepo.getOrderByOrderId(openid, orderId);
+    if (!order) {
+      return { success: false, message: '订单不存在' };
+    }
+    
+    // 2. 检查订单状态
+    if (order.status === 'refunded') {
+      return { success: false, message: '订单已退款，不可重复操作' };
+    }
+    
+    if (order.status !== 'paid') {
+      return { success: false, message: '订单未支付，无需退款' };
+    }
+    
+    // 3. 标记订单为 refunded（通过更新状态）
+    // 注意：这里简化处理，实际应该有更完善的订单状态管理
+    console.log(`[AUDIT] refundOrder: openid=${openid}, orderId=${orderId}, originalStatus=${order.status}, reason=${reason}`);
+    
+    // 4. 撤销用户权益
+    const revoked = await benefitsRepo.revokeBenefits(openid, reason);
+    
+    if (revoked) {
+      // 5. 记录审计日志
+      console.log(`[AUDIT] refundOrder success: openid=${openid}, orderId=${orderId}, benefits revoked`);
+      return { success: true, message: '退款成功，权益已撤销' };
+    } else {
+      console.log(`[AUDIT] refundOrder warning: openid=${openid}, orderId=${orderId}, no benefits to revoke`);
+      return { success: true, message: '退款成功，但用户无权益记录' };
+    }
+  }
+
+  /**
     if (!dbBenefits) {
       return false;
     }

@@ -94,6 +94,34 @@ export async function getMembershipStatus(openid: string): Promise<{
 }
 
 /**
+ * 退款撤销权益
+ * 将会员到期时间设为过去时间，使权益失效
+ * 用于退款后撤销用户权益
+ */
+export async function revokeBenefits(openid: string, reason: string): Promise<boolean> {
+  const pool = getPool();
+  const pastTime = new Date('2020-01-01');  // 设为过去时间
+  
+  const [result] = await pool.execute(
+    `UPDATE user_benefits 
+     SET membership_expire_at = ?, 
+         membership_type = NULL,
+         updated_at = ?
+     WHERE openid = ?`,
+    [pastTime, Date.now(), openid]
+  );
+  
+  const affectedRows = (result as any).affectedRows;
+  
+  if (affectedRows > 0) {
+    // 记录审计日志
+    console.log(`[AUDIT] revokeBenefits: openid=${openid}, reason=${reason}, time=${new Date().toISOString()}`);
+    return true;
+  }
+  return false;
+}
+
+/**
  * 原子扣减单次解读次数
  * 使用事务 + SELECT FOR UPDATE 保证并发安全
  */

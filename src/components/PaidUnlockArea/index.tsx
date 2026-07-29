@@ -33,30 +33,30 @@ export default function PaidUnlockArea({ contentRef, onPaid }: PaidUnlockAreaPro
   // 检查用户是否已付费（回看判定：单码 + 会员）
   const checkPaidStatus = async () => {
     try {
-      const openid = getOpenid()
-      if (!openid) return
-
       // 1. 先查单码购买记录（history_records）
       const db = getCloudDB()
       if (db) {
-        const historyRes = await db.collection('history_records').where({
-          openid,
-          content_ref: contentRef,
-          paid_tier: 'single',
-        }).get()
+        const openid = getOpenid()
+        if (openid) {
+          const historyRes = await db.collection('history_records').where({
+            openid,
+            content_ref: contentRef,
+            paid_tier: 'single',
+          }).get()
 
-        if (historyRes.data && historyRes.data.length > 0) {
-          setIsPaid(true)
-          loadPaidContent()
-          return
+          if (historyRes.data && historyRes.data.length > 0) {
+            setIsPaid(true)
+            loadPaidContent()
+            return
+          }
         }
       }
 
       // 2. 再查会员状态（后端接口 /api/payment/benefits/status）
+      // 云托管自动注入 X-WX-OPENID header，前端不传 openid
       const statusRes = await Network.request({
         url: '/api/payment/benefits/status',
         method: 'GET',
-        data: { openid },
       })
 
       if (statusRes.data?.code === 200 && statusRes.data?.data) {
