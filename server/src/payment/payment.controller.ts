@@ -13,8 +13,20 @@ export class PaymentController {
    * POST /api/payment/create-order
    */
   @Post('create-order')
-  async createOrder(@Body() body: { openid: string; productType: ProductType }) {
-    const { openid, productType } = body;
+  async createOrder(
+    @Headers('x-wx-openid') openid: string,
+    @Body() body: { productType: ProductType; contentRef?: string }
+  ) {
+    const { productType, contentRef } = body;
+
+    // 单码订单必须传 contentRef
+    if (productType === 'single' && !contentRef) {
+      return {
+        code: 400,
+        msg: 'contentRef is required for single product',
+        data: null,
+      };
+    }
 
     // 验证商品类型
     if (!PRODUCT_PRICES[productType]) {
@@ -41,6 +53,7 @@ export class PaymentController {
         openid,
         productType,
         outTradeNo,
+        contentRef,
       });
 
       return {

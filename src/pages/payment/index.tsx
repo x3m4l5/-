@@ -83,7 +83,7 @@ export default function PaymentPage() {
       setTimeout(() => {
         Taro.navigateTo({ url: '/pages/history/index' })
       }, 1500)
-    } catch (error) {
+    } catch (error: any) {
       console.error('[Payment] Error:', error)
       
       if (error.errMsg?.includes('cancel')) {

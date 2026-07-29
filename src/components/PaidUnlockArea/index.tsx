@@ -114,7 +114,7 @@ export default function PaidUnlockArea({ contentRef, onPaid }: PaidUnlockAreaPro
       const res = await Network.request({
         url: '/api/payment/create-order',
         method: 'POST',
-        data: { openid, productType },
+        data: { productType, contentRef },
       })
 
       console.log('[PaidUnlockArea] Create order response:', res)
@@ -146,7 +146,7 @@ export default function PaidUnlockArea({ contentRef, onPaid }: PaidUnlockAreaPro
 
       // 触发回调
       onPaid?.()
-    } catch (error) {
+    } catch (error: any) {
       console.error('[PaidUnlockArea] Payment error:', error)
       
       if (error.errMsg?.includes('cancel')) {
