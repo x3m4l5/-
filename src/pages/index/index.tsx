@@ -20,6 +20,7 @@ import {
 } from '@/utils/numerology'
 import { CHAR_STROKES } from '@/utils/char-strokes'
 import DigitalDisk from '@/components/DigitalDisk'
+import PaidUnlockArea from '@/components/PaidUnlockArea'
 import { combinedCodesFull, unionCode81 } from '@/utils/numerology-data'
 import { eduKnowledge } from '@/utils/edu-knowledge'
 import { Clock, ArrowLeft, Share } from 'lucide-react-taro'
@@ -852,6 +853,15 @@ export default function Index() {
                 <Text className='block text-white font-bold text-lg'>↑</Text>
               </View>
             )}
+
+            {/* 付费解锁区域 */}
+            <PaidUnlockArea
+              contentRef={efgCode}
+              onPaid={() => {
+                // 支付成功后刷新页面
+                Taro.showToast({ title: '支付成功', icon: 'success' })
+              }}
+            />
           </View>
         </ScrollView>
       </View>

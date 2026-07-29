@@ -1,0 +1,199 @@
+import { View, Text, Button } from '@tarojs/components'
+import Taro from '@tarojs/taro'
+import { useState, useEffect } from 'react'
+import { Network } from '@/network'
+import { getOpenid, getCloudDB } from '@/utils/cloud'
+import { getPaidKnowledge, formatKnowledgeForDisplay } from '@/utils/paid-knowledge'
+
+// 商品配置（文案严格按规格第4章）
+const PRODUCTS = [
+  { type: 'single', price: 38, text: '支付 ¥38 解锁本次详细解读' },
+  { type: 'monthly', price: 98, text: '开通包月 ¥98（30天全码无限）' },
+  { type: 'yearly', price: 398, text: '开通包年 ¥398（365天全码无限+会员云存储）' },
+]
+
+interface PaidUnlockAreaProps {
+  // 当前解读的联合码（3位数字，如 "112"）
+  contentRef: string
+  // 支付成功回调
+  onPaid?: () => void
+}
+
+export default function PaidUnlockArea({ contentRef, onPaid }: PaidUnlockAreaProps) {
+  const [isPaid, setIsPaid] = useState(false)
+  const [loading, setLoading] = useState(false)
+  const [selectedProduct, setSelectedProduct] = useState<string | null>(null)
+  const [paidContent, setPaidContent] = useState<string>('')
+
+  // 组件挂载时检查是否已付费（回看判定）
+  useEffect(() => {
+    checkPaidStatus()
+  }, [contentRef])
+
+  // 检查用户是否已付费（回看判定）
+  const checkPaidStatus = async () => {
+    try {
+      const openid = getOpenid()
+      if (!openid) return
+
+      const db = getCloudDB()
+      if (!db) return
+
+      // 查询历史记录，看是否已购买过本次解读
+      const historyRes = await db.collection('history_records').where({
+        openid,
+        content_ref: contentRef,
+        paid_tier: 'single',
+      }).get()
+
+      if (historyRes.data && historyRes.data.length > 0) {
+        setIsPaid(true)
+        loadPaidContent()
+      }
+    } catch (err) {
+      console.error('[PaidUnlockArea] checkPaidStatus error:', err)
+    }
+  }
+
+  // 加载付费内容
+  const loadPaidContent = () => {
+    const knowledge = getPaidKnowledge(contentRef)
+    if (knowledge) {
+      setPaidContent(formatKnowledgeForDisplay(contentRef))
+    }
+  }
+
+  // 发起支付
+  const handlePay = async (productType: string) => {
+    setLoading(true)
+    setSelectedProduct(productType)
+
+    try {
+      const openid = getOpenid()
+      if (!openid) {
+        Taro.showToast({ title: '请先登录', icon: 'none' })
+        return
+      }
+
+      // 调用后端创建订单
+      const res = await Network.request({
+        url: '/api/payment/create-order',
+        method: 'POST',
+        data: { openid, productType },
+      })
+
+      console.log('[PaidUnlockArea] Create order response:', res)
+
+      const resData = res.data as any
+      if (resData.code !== 200 || !resData.data) {
+        Taro.showToast({ title: resData.msg || '创建订单失败', icon: 'none' })
+        return
+      }
+
+      const { timeStamp, nonceStr, package: packageStr, signType, paySign } = resData.data
+
+      // 调起微信支付
+      await Taro.requestPayment({
+        timeStamp,
+        nonceStr,
+        package: packageStr,
+        signType,
+        paySign,
+      })
+
+      // 支付成功
+      Taro.showToast({ title: '支付成功', icon: 'success' })
+      setIsPaid(true)
+      loadPaidContent()
+
+      // 写入 history_records 补3字段
+      await saveHistoryRecord(productType)
+
+      // 触发回调
+      onPaid?.()
+    } catch (error) {
+      console.error('[PaidUnlockArea] Payment error:', error)
+      
+      if (error.errMsg?.includes('cancel')) {
+        Taro.showToast({ title: '已取消支付', icon: 'none' })
+      } else {
+        Taro.showToast({ title: '支付失败，请重试', icon: 'none' })
+      }
+    } finally {
+      setLoading(false)
+      setSelectedProduct(null)
+    }
+  }
+
+  // 保存历史记录（补3字段）
+  const saveHistoryRecord = async (paidTier: string) => {
+    try {
+      const openid = getOpenid()
+      if (!openid) return
+
+      const db = getCloudDB()
+      if (!db) return
+
+      const now = new Date()
+      const retainUntil = new Date(now.getTime() + 365 * 24 * 60 * 60 * 1000) // 365天后
+
+      await db.collection('history_records').add({
+        data: {
+          openid,
+          content_ref: contentRef,
+          paid_tier: paidTier,
+          cloud_retain_until: retainUntil,
+          created_at: db.serverDate(),
+          feature_type: 'education',
+          input: contentRef,
+          is_paid: true,
+        },
+      })
+    } catch (err) {
+      console.error('[PaidUnlockArea] saveHistoryRecord error:', err)
+    }
+  }
+
+  // 已付费状态：显示完整方案
+  if (isPaid) {
+    return (
+      <View className="mt-6">
+        <View className="bg-white rounded-xl p-5 shadow-sm">
+          <Text className="block text-lg font-bold text-[#1A1A1A] mb-4">完整成长方案</Text>
+          <Text className="block text-sm text-[#666666] leading-relaxed whitespace-pre-wrap">{paidContent}</Text>
+        </View>
+      </View>
+    )
+  }
+
+  // 未付费状态：显示付费按钮
+  return (
+    <View className="mt-6">
+      <View className="bg-white rounded-xl p-5 shadow-sm">
+        <Text className="block text-lg font-bold text-[#1A1A1A] mb-2">解锁完整方案</Text>
+        <Text className="block text-sm text-[#666666] mb-5">
+          付费后可查看完整成长方案，包含天赋培养、养育禁忌、月度落地计划等
+        </Text>
+
+        <View className="flex flex-col gap-3">
+          {PRODUCTS.map((product) => (
+            <Button
+              key={product.type}
+              className="w-full h-12 rounded-xl text-base font-medium text-white"
+              style={{ backgroundColor: '#8B7355' }}
+              loading={loading && selectedProduct === product.type}
+              disabled={loading}
+              onClick={() => handlePay(product.type)}
+            >
+              {product.text}
+            </Button>
+          ))}
+        </View>
+
+        <Text className="block text-xs text-[#999999] mt-4 text-center">
+          支付即表示同意《用户服务协议》和《隐私政策》
+        </Text>
+      </View>
+    </View>
+  )
+}

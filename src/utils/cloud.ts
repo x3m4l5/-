@@ -10,6 +10,24 @@ const OPENID_KEY = 'cloud_openid';
 let cloudInitialized = false;
 
 /**
+ * 获取云数据库实例
+ * 仅在微信小程序端可用
+ */
+export function getCloudDB(): any {
+  const isWeapp = Taro.getEnv() === Taro.ENV_TYPE.WEAPP;
+  if (!isWeapp) return null;
+  
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const wx = (globalThis as any).wx;
+    if (!wx?.cloud) return null;
+    return wx.cloud.database();
+  } catch {
+    return null;
+  }
+}
+
+/**
  * 初始化云开发环境
  * 仅在微信小程序端生效，H5端静默跳过
  */
