@@ -94,28 +94,59 @@ export async function getMembershipStatus(openid: string): Promise<{
 }
 
 /**
- * 退款撤销权益
- * 将会员到期时间设为过去时间，使权益失效
- * 用于退款后撤销用户权益
+ * 撤销会员权益（包月/包年退款）
+ * 只清会员字段，不动 single_count
  */
-export async function revokeBenefits(openid: string, reason: string): Promise<boolean> {
+export async function revokeMembership(openid: string, reason: string): Promise<boolean> {
   const pool = getPool();
-  const pastTime = new Date('2020-01-01');  // 设为过去时间
   
   const [result] = await pool.execute(
     `UPDATE user_benefits 
-     SET membership_expire_at = ?, 
-         membership_type = NULL,
-         updated_at = ?
-     WHERE openid = ?`,
-    [pastTime, Date.now(), openid]
+     SET membership_type = NULL, 
+         membership_expire_at = NULL,
+         updated_at = NOW()
+     WHERE openid = ? AND membership_type IS NOT NULL`,
+    [openid]
   );
   
   const affectedRows = (result as any).affectedRows;
   
   if (affectedRows > 0) {
-    // 记录审计日志
-    console.log(`[AUDIT] revokeBenefits: openid=${openid}, reason=${reason}, time=${new Date().toISOString()}`);
+    console.log(`[AUDIT] revokeMembership: openid=${openid}, reason=${reason}, time=${new Date().toISOString()}`);
+    return true;
+  }
+  return false;
+}
+
+/**
+ * 撤销单码权益（单码退款）
+ * 只减 single_count，不动会员字段
+ * 同时标记 history_records 中对应记录为已退款
+ */
+export async function revokeSingleCount(openid: string, contentRef: string, reason: string): Promise<boolean> {
+  const pool = getPool();
+  
+  // 1. 扣减 single_count（最小为0）
+  const [countResult] = await pool.execute(
+    `UPDATE user_benefits 
+     SET single_count = GREATEST(single_count - 1, 0),
+         updated_at = NOW()
+     WHERE openid = ? AND single_count > 0`,
+    [openid]
+  );
+  
+  // 2. 标记 history_records 中对应记录为已退款
+  await pool.execute(
+    `UPDATE history_records 
+     SET is_paid = 0, is_refunded = 1, updated_at = NOW()
+     WHERE _openid = ? AND content_ref = ? AND paid_tier = 'single'`,
+    [openid, contentRef]
+  );
+  
+  const affectedRows = (countResult as any).affectedRows;
+  
+  if (affectedRows > 0) {
+    console.log(`[AUDIT] revokeSingleCount: openid=${openid}, contentRef=${contentRef}, reason=${reason}, time=${new Date().toISOString()}`);
     return true;
   }
   return false;

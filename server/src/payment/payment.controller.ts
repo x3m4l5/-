@@ -181,15 +181,27 @@ export class PaymentController {
    * 退款撤销权益
    * POST /api/payment/refund
    * 管理员调用，标记订单为 refunded 并撤销用户权益
+   * openid 从 X-WX-OPENID header 获取（云托管网关注入），不信任客户端传入
    */
   @Post('refund')
-  async refundOrder(@Body() body: { openid: string; orderId: string; reason?: string }) {
-    const { openid, orderId, reason } = body;
+  async refundOrder(
+    @Headers('x-wx-openid') openid: string,
+    @Body() body: { orderId: string; reason?: string }
+  ) {
+    const { orderId, reason } = body;
 
-    if (!openid || !orderId) {
+    if (!openid) {
       return {
         code: 400,
-        msg: 'openid and orderId are required',
+        msg: 'openid is required (from cloud gateway)',
+        data: null,
+      };
+    }
+
+    if (!orderId) {
+      return {
+        code: 400,
+        msg: 'orderId is required',
         data: null,
       };
     }

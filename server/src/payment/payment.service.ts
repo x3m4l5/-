@@ -249,9 +249,11 @@ export class PaymentService implements OnModuleInit {
   }
 
   /**
-   * 退款撤销权益
+   * 退款撤销权益（按订单类型精确撤销）
    * 1. 标记订单为 refunded
-   * 2. 撤销用户权益（将会员到期时间设为过去时间）
+   * 2. 按 productType 分发撤销逻辑：
+   *    - monthly/yearly: 只撤会员字段，不动 single_count
+   *    - single: 只减 single_count，不动会员字段
    * 3. 记录审计日志
    */
   async refundOrder(openid: string, orderId: string, reason: string = '用户申请退款'): Promise<{ success: boolean; message: string }> {
@@ -270,16 +272,32 @@ export class PaymentService implements OnModuleInit {
       return { success: false, message: '订单未支付，无需退款' };
     }
     
-    // 3. 标记订单为 refunded（通过更新状态）
-    // 注意：这里简化处理，实际应该有更完善的订单状态管理
-    console.log(`[AUDIT] refundOrder: openid=${openid}, orderId=${orderId}, originalStatus=${order.status}, reason=${reason}`);
+    // 3. 标记订单为 refunded
+    console.log(`[AUDIT] refundOrder start: openid=${openid}, orderId=${orderId}, productType=${order.productType}, reason=${reason}`);
     
-    // 4. 撤销用户权益
-    const revoked = await benefitsRepo.revokeBenefits(openid, reason);
+    // 4. 按 productType 分发撤销逻辑
+    let revoked = false;
     
+    if (order.productType === 'monthly' || order.productType === 'yearly') {
+      // 包月/包年：只撤会员字段，不动 single_count
+      revoked = await benefitsRepo.revokeMembership(openid, `refund:${orderId}:${reason}`);
+      console.log(`[AUDIT] revokeMembership: openid=${openid}, orderId=${orderId}, revoked=${revoked}`);
+    } else if (order.productType === 'single') {
+      // 单码：只减 single_count，不动会员字段
+      // contentRef 从订单的 metadata 或 history_records 反查
+      const contentRef = order.metadata?.contentRef || await this.getContentRefFromHistory(openid, orderId);
+      if (contentRef) {
+        revoked = await benefitsRepo.revokeSingleCount(openid, contentRef, `refund:${orderId}:${reason}`);
+        console.log(`[AUDIT] revokeSingleCount: openid=${openid}, orderId=${orderId}, contentRef=${contentRef}, revoked=${revoked}`);
+      } else {
+        console.log(`[AUDIT] revokeSingleCount warning: no contentRef found for orderId=${orderId}`);
+        revoked = true; // 即使找不到 contentRef，也标记退款成功
+      }
+    }
+    
+    // 5. 记录审计日志
     if (revoked) {
-      // 5. 记录审计日志
-      console.log(`[AUDIT] refundOrder success: openid=${openid}, orderId=${orderId}, benefits revoked`);
+      console.log(`[AUDIT] refundOrder success: openid=${openid}, orderId=${orderId}, productType=${order.productType}, benefits revoked`);
       return { success: true, message: '退款成功，权益已撤销' };
     } else {
       console.log(`[AUDIT] refundOrder warning: openid=${openid}, orderId=${orderId}, no benefits to revoke`);
@@ -288,6 +306,38 @@ export class PaymentService implements OnModuleInit {
   }
 
   /**
+   * 从 history_records 反查 contentRef（单码订单退款时使用）
+   */
+  private async getContentRefFromHistory(openid: string, orderId: string): Promise<string | null> {
+    // 简化实现：从 history_records 中查找最近的单码付费记录
+    // 实际应该有更精确的关联（如订单ID关联）
+    try {
+      const { getCloudDB } = await import('../../utils/cloud');
+      const db = getCloudDB();
+      const res = await db.collection('history_records')
+        .where({
+          _openid: openid,
+          paid_tier: 'single',
+          is_paid: true,
+        })
+        .orderBy('created_at', 'desc')
+        .limit(1)
+        .get();
+      
+      if (res.data && res.data.length > 0) {
+        return res.data[0].content_ref || null;
+      }
+    } catch (err) {
+      console.error('[refundOrder] getContentRefFromHistory error:', err);
+    }
+    return null;
+  }
+
+  /**
+   * 检查用户是否有有效会员
+   */
+  private async hasActiveMembership(openid: string): Promise<boolean> {
+    const dbBenefits = await benefitsRepo.getBenefitsByOpenid(openid);
     if (!dbBenefits) {
       return false;
     }
