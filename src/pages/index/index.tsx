@@ -22,7 +22,7 @@ import { CHAR_STROKES } from '@/utils/char-strokes'
 import DigitalDisk from '@/components/DigitalDisk'
 import { combinedCodesFull, unionCode81 } from '@/utils/numerology-data'
 import { eduKnowledge } from '@/utils/edu-knowledge'
-import { Clock, ArrowLeft } from 'lucide-react-taro'
+import { Clock, ArrowLeft, Share } from 'lucide-react-taro'
 
 type GridMode = 'grid' | 'birthday' | 'phone' | 'name' | 'education'
 type InputType = 'birthday' | 'phone' | 'name' | 'education'
@@ -36,6 +36,21 @@ const GRID_ITEMS = [
 
 export default function Index() {
   const router = useRouter()
+  
+  // 首次进入提示双击功能
+  useEffect(() => {
+    const hasShownTip = Taro.getStorageSync('double_tap_tip_shown')
+    if (!hasShownTip) {
+      setTimeout(() => {
+        Taro.showToast({
+          title: '双击首页可快速返回顶部',
+          icon: 'none',
+          duration: 2000
+        })
+        Taro.setStorageSync('double_tap_tip_shown', '1')
+      }, 1000)
+    }
+  }, [])
   
   // 生日输入
   const [year, setYear] = useState('')
@@ -415,7 +430,7 @@ export default function Index() {
   // 自定义导航栏
   const navBarHeight = 44
 
-  function renderNavBar(title: string, showBack: boolean) {
+  function renderNavBar(title: string, showBack: boolean, showShare: boolean = false) {
     return (
       <View
         className='flex items-center justify-center relative'
@@ -436,9 +451,16 @@ export default function Index() {
         <View
           className='absolute right-0 flex items-center justify-center active:opacity-60'
           style={{ top: `${statusBarHeight}px`, height: `${navBarHeight}px`, width: '44px' }}
-          onClick={() => Taro.switchTab({ url: '/pages/history/index' })}
         >
-          <Clock size={20} color='#1A1A1A' />
+          {showShare ? (
+            <TaroButton openType='share' className='bg-transparent border-0 p-0 m-0' style={{ padding: 0, margin: 0 }}>
+              <Share size={20} color='#8B7355' />
+            </TaroButton>
+          ) : (
+            <View onClick={() => Taro.switchTab({ url: '/pages/history/index' })}>
+              <Clock size={20} color='#1A1A1A' />
+            </View>
+          )}
         </View>
       </View>
     )
@@ -854,7 +876,7 @@ export default function Index() {
 
     return (
       <View style={{ backgroundColor: '#F8F6F0' }}>
-        {renderNavBar(titleMap[inputType] || '解读结果', true)}
+        {renderNavBar(titleMap[inputType] || '解读结果', true, true)}
         <ScrollView scrollY ref={scrollRef} onScroll={handleScroll} style={{ height: 'calc(100vh - 44px)' }}>
           <View className='px-5 py-5'>
             {/* 数理盘 */}
@@ -1044,17 +1066,6 @@ export default function Index() {
                 })()}
               </View>
             ))}
-
-            {/* 分享按钮 */}
-            <View className='mt-6 mb-4'>
-              <TaroButton
-                openType='share'
-                className='w-full rounded-xl py-3 text-base font-semibold border-0'
-                style={{ backgroundColor: '#8B7355', color: '#FFFFFF' }}
-              >
-                <Text className='text-white text-base'>分享给好友</Text>
-              </TaroButton>
-            </View>
 
             {/* 回到顶部按钮 */}
             {showScrollTop && (

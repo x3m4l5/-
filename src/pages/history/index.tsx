@@ -1,10 +1,10 @@
 import { useState, useEffect, useCallback } from 'react'
-import { View, Text, ScrollView } from '@tarojs/components'
-import Taro, { useDidShow } from '@tarojs/taro'
+import { View, Text, ScrollView, Button as TaroButton } from '@tarojs/components'
+import Taro, { useDidShow, useShareAppMessage } from '@tarojs/taro'
 import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog'
-import { Clock, Trash2, FileText, Smartphone, User, GraduationCap } from 'lucide-react-taro'
+import { Clock, Trash2, FileText, Smartphone, User, GraduationCap, Share } from 'lucide-react-taro'
 import { getAllRecords, clearAllRecords, deleteRecord, type HistoryRecord } from '@/utils/history'
 
 export default function HistoryPage() {
@@ -12,6 +12,41 @@ export default function HistoryPage() {
   const [loading, setLoading] = useState(true)
   const [showClearDialog, setShowClearDialog] = useState(false)
   const [deleteId, setDeleteId] = useState<string | null>(null)
+  const [currentShareRecord, setCurrentShareRecord] = useState<HistoryRecord | null>(null)
+
+  // 分享功能 - 必须在页面顶层调用
+  useShareAppMessage(() => {
+    if (!currentShareRecord) {
+      return {
+        title: '文影数理盘 - 历史解读记录',
+        path: '/pages/index/index'
+      }
+    }
+    
+    const record = currentShareRecord
+    const type = record.feature_type
+    const input = record.input_data || ''
+    
+    let shareTitle = '文影数理盘 - 我的解读记录'
+    let sharePath = '/pages/index/index'
+    
+    // 根据记录类型生成分享内容
+    if (type === 'birthday' && input) {
+      shareTitle = `我的生日数理解读 - ${input}`
+      sharePath = `/pages/index/index?shared=1&type=birthday&input=${encodeURIComponent(input)}`
+    } else if (type === 'phone' && input) {
+      shareTitle = `我的手机号后四位解读 - ${input}`
+      sharePath = `/pages/index/index?shared=1&type=phone&digits=${input}`
+    } else if (type === 'name' && input) {
+      shareTitle = `我的姓名数理解读 - ${input}`
+      sharePath = `/pages/index/index?shared=1&type=name&name=${encodeURIComponent(input)}`
+    }
+    
+    return {
+      title: shareTitle,
+      path: sharePath
+    }
+  })
 
   // 每次页面显示时重新加载（从详情页返回后刷新）
   useDidShow(() => {
@@ -176,15 +211,30 @@ export default function HistoryPage() {
                       </Text>
                     </View>
                     
-                    {/* 右侧删除按钮 */}
-                    <View
-                      className="flex-shrink-0 w-8 h-8 rounded-full bg-[#F8F6F0] flex items-center justify-center"
-                      onClick={(e) => {
-                        e.stopPropagation()
-                        setDeleteId(record.id)
-                      }}
-                    >
-                      <Trash2 size={14} color="#ccc" />
+                    {/* 右侧操作按钮 */}
+                    <View className="flex-shrink-0 flex items-center gap-2">
+                      {/* 分享按钮 */}
+                      <TaroButton
+                        openType="share"
+                        className="w-8 h-8 rounded-full bg-[#F8F6F0] flex items-center justify-center border-0 p-0 m-0"
+                        style={{ padding: 0, margin: 0, backgroundColor: '#F8F6F0' }}
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          setCurrentShareRecord(record)
+                        }}
+                      >
+                        <Share size={14} color="#8B7355" />
+                      </TaroButton>
+                      {/* 删除按钮 */}
+                      <View
+                        className="w-8 h-8 rounded-full bg-[#F8F6F0] flex items-center justify-center"
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          setDeleteId(record.id)
+                        }}
+                      >
+                        <Trash2 size={14} color="#ccc" />
+                      </View>
                     </View>
                   </View>
                 </CardContent>
