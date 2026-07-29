@@ -87,15 +87,15 @@ export class PaymentController {
       const { out_trade_no, trade_state } = decryptedData;
       
       if (trade_state === 'SUCCESS') {
-        // 更新订单状态为已支付
-        const order = this.paymentService.updateOrderStatus(out_trade_no);
+        // 更新订单状态为已支付（幂等）
+        const order = await this.paymentService.updateOrderStatus(out_trade_no, decryptedData.transaction_id);
         
         if (order) {
           // 解锁用户权益（会员有效期、解读次数等）
-          const benefits = this.paymentService.grantUserBenefits(order.openid, order.productType);
+          const benefits = await this.paymentService.grantUserBenefits(order.openid, order.productType);
           this.logger.log(`Payment success for order: ${out_trade_no}, benefits granted:`, JSON.stringify(benefits));
         } else {
-          this.logger.warn(`Order not found: ${out_trade_no}`);
+          this.logger.warn(`Order not found or already processed: ${out_trade_no}`);
         }
       }
 
@@ -143,7 +143,7 @@ export class PaymentController {
       };
     }
 
-    const benefits = this.paymentService.getUserBenefits(openid);
+    const benefits = await this.paymentService.getUserBenefits(openid);
     
     return {
       code: 200,

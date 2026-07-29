@@ -1,0 +1,138 @@
+/**
+ * 订单持久化存储
+ * 替代内存 Map，使用 MySQL 存储
+ */
+
+import { getPool } from './mysql';
+
+export interface Order {
+  orderId: string;
+  openid: string;
+  productType: string;
+  amount: number;
+  status: string;
+  createdAt: number;
+  paidAt?: number;
+  wxTransactionId?: string;
+}
+
+/**
+ * 查询订单
+ */
+export async function getOrder(orderId: string): Promise<Order | null> {
+  const pool = getPool();
+  const [rows] = await pool.execute(
+    'SELECT * FROM orders WHERE order_id = ?',
+    [orderId]
+  );
+  
+  if (Array.isArray(rows) && rows.length > 0) {
+    const row = rows[0] as any;
+    return {
+      orderId: row.order_id,
+      openid: row.openid,
+      productType: row.product_type,
+      amount: row.amount,
+      status: row.status,
+      createdAt: row.created_at,
+      paidAt: row.paid_at || undefined,
+      wxTransactionId: row.wx_transaction_id || undefined,
+    };
+  }
+  return null;
+}
+
+/**
+ * 保存订单
+ */
+export async function saveOrder(order: Order): Promise<void> {
+  const pool = getPool();
+  await pool.execute(
+    `INSERT INTO orders (order_id, openid, product_type, amount, status, created_at, paid_at, wx_transaction_id)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+     ON DUPLICATE KEY UPDATE
+       status = VALUES(status),
+       paid_at = VALUES(paid_at),
+       wx_transaction_id = VALUES(wx_transaction_id)`,
+    [
+      order.orderId,
+      order.openid,
+      order.productType,
+      order.amount,
+      order.status,
+      order.createdAt,
+      order.paidAt || null,
+      order.wxTransactionId || null,
+    ]
+  );
+}
+
+/**
+ * 幂等标记已支付
+ * 使用事务 + SELECT FOR UPDATE 保证并发安全
+ * 返回 true 表示首次标记成功，false 表示已处理过
+ */
+export async function markPaid(
+  orderId: string,
+  wxTransactionId: string
+): Promise<boolean> {
+  const pool = getPool();
+  const conn = await pool.getConnection();
+  
+  try {
+    await conn.beginTransaction();
+    
+    // 锁定行
+    const [rows] = await conn.execute(
+      'SELECT * FROM orders WHERE order_id = ? FOR UPDATE',
+      [orderId]
+    );
+    
+    if (!Array.isArray(rows) || rows.length === 0) {
+      await conn.rollback();
+      return false;
+    }
+    
+    const row = rows[0] as any;
+    if (row.status === 'paid') {
+      await conn.rollback();
+      return false; // 已处理过
+    }
+    
+    // 标记已支付
+    await conn.execute(
+      `UPDATE orders SET status = 'paid', paid_at = ?, wx_transaction_id = ? WHERE order_id = ?`,
+      [Date.now(), wxTransactionId, orderId]
+    );
+    
+    await conn.commit();
+    return true;
+  } catch (err) {
+    await conn.rollback();
+    throw err;
+  } finally {
+    conn.release();
+  }
+}
+
+/**
+ * 查询用户的所有订单
+ */
+export async function getOrdersByOpenid(openid: string): Promise<Order[]> {
+  const pool = getPool();
+  const [rows] = await pool.execute(
+    'SELECT * FROM orders WHERE openid = ? ORDER BY created_at DESC',
+    [openid]
+  );
+  
+  return (rows as any[]).map(row => ({
+    orderId: row.order_id,
+    openid: row.openid,
+    productType: row.product_type,
+    amount: row.amount,
+    status: row.status,
+    createdAt: row.created_at,
+    paidAt: row.paid_at || undefined,
+    wxTransactionId: row.wx_transaction_id || undefined,
+  }));
+}

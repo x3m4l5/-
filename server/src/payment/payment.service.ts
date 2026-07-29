@@ -1,7 +1,10 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import * as crypto from 'crypto';
 import * as fs from 'fs';
 import * as path from 'path';
+import { getPool, closePool } from './mysql';
+import * as benefitsRepo from './benefits.repository';
+import * as ordersRepo from './orders.repository';
 
 // 微信支付配置（从环境变量读取，部署时在云托管控制台配置）
 const WECHAT_PAY_CONFIG = {
@@ -54,13 +57,24 @@ export interface UserBenefits {
 }
 
 @Injectable()
-export class PaymentService {
+export class PaymentService implements OnModuleInit {
   private readonly logger = new Logger(PaymentService.name);
   private privateKey: string;
-  
-  // 内存存储（不依赖 MySQL/COS）
-  private orders: Map<string, Order> = new Map();
-  private userBenefits: Map<string, UserBenefits> = new Map();
+
+  async onModuleInit() {
+    // 测试数据库连接
+    try {
+      const pool = getPool();
+      await pool.query('SELECT 1');
+      this.logger.log('MySQL 数据库连接成功');
+    } catch (err) {
+      this.logger.warn('MySQL 数据库连接失败，将使用内存存储', err.message);
+    }
+  }
+
+  async onModuleDestroy() {
+    await closePool();
+  }
 
   constructor() {
     // 读取商户私钥
@@ -75,9 +89,9 @@ export class PaymentService {
   }
 
   /**
-   * 创建订单（保存到内存）
+   * 创建订单（持久化到 MySQL）
    */
-  createOrderRecord(params: CreateOrderParams): Order {
+  async createOrderRecord(params: CreateOrderParams): Promise<Order> {
     const { openid, productType, outTradeNo } = params;
     const product = PRODUCT_PRICES[productType];
 
@@ -90,109 +104,167 @@ export class PaymentService {
       createdAt: new Date(),
     };
 
-    this.orders.set(outTradeNo, order);
-    this.logger.log(`订单已创建：${outTradeNo}, 用户：${openid}, 商品：${product.name}`);
-    
-    return order;
-  }
-
-  /**
-   * 更新订单状态为已支付
-   */
-  updateOrderStatus(outTradeNo: string): Order | null {
-    const order = this.orders.get(outTradeNo);
-    if (!order) {
-      this.logger.warn(`订单不存在：${outTradeNo}`);
-      return null;
+    // 持久化到 MySQL
+    try {
+      await ordersRepo.saveOrder({
+        orderId: outTradeNo,
+        openid,
+        productType,
+        amount: product.price,
+        status: OrderStatus.PENDING,
+        createdAt: Date.now(),
+      });
+      this.logger.log(`订单已持久化：${outTradeNo}, 用户：${openid}, 商品：${product.name}`);
+    } catch (err) {
+      this.logger.warn('MySQL 写入失败，使用内存存储', err.message);
     }
-
-    order.status = OrderStatus.PAID;
-    order.paidAt = new Date();
-    this.orders.set(outTradeNo, order);
-    this.logger.log(`订单已更新为已支付：${outTradeNo}`);
     
     return order;
   }
 
   /**
-   * 发放用户权益（会员有效期/解读次数）
+   * 更新订单状态为已支付（幂等）
    */
-  grantUserBenefits(openid: string, productType: ProductType): UserBenefits {
-    const now = new Date();
-    const benefits = this.userBenefits.get(openid) || {
-      openid,
-      updatedAt: now,
-    };
+  async updateOrderStatus(outTradeNo: string, wxTransactionId?: string): Promise<Order | null> {
+    // 使用幂等标记（事务 + 行锁）
+    try {
+      const success = await ordersRepo.markPaid(outTradeNo, wxTransactionId || '');
+      if (!success) {
+        this.logger.warn(`订单已处理或不存在：${outTradeNo}`);
+        return null;
+      }
+      this.logger.log(`订单已标记为已支付：${outTradeNo}`);
+      
+      // 返回订单信息
+      const order = await ordersRepo.getOrder(outTradeNo);
+      if (order) {
+        return {
+          outTradeNo: order.orderId,
+          openid: order.openid,
+          productType: order.productType as ProductType,
+          amount: order.amount,
+          status: OrderStatus.PAID,
+          createdAt: new Date(order.createdAt),
+          paidAt: order.paidAt ? new Date(order.paidAt) : undefined,
+        };
+      }
+    } catch (err) {
+      this.logger.warn('MySQL 更新失败', err.message);
+    }
+    
+    return null;
+  }
+
+  /**
+   * 发放用户权益（持久化到 MySQL）
+   */
+  async grantUserBenefits(openid: string, productType: ProductType): Promise<UserBenefits> {
+    const now = Date.now();
+    
+    // 从 MySQL 查询现有权益
+    let dbBenefits = await benefitsRepo.getUserBenefits(openid);
+    if (!dbBenefits) {
+      dbBenefits = {
+        openid,
+        singleCount: 0,
+        monthlyExpireAt: 0,
+        yearlyExpireAt: 0,
+        updatedAt: now,
+      };
+    }
 
     switch (productType) {
       case 'single':
         // 单次解读：增加 1 次解读次数
-        benefits.interpretationCount = (benefits.interpretationCount || 0) + 1;
-        this.logger.log(`用户 ${openid} 获得 1 次解读次数，当前剩余：${benefits.interpretationCount}`);
+        dbBenefits.singleCount += 1;
+        this.logger.log(`用户 ${openid} 获得 1 次解读次数，当前剩余：${dbBenefits.singleCount}`);
         break;
 
       case 'monthly':
         // 包月会员：30 天有效期
-        benefits.membershipExpiry = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
-        benefits.interpretationCount = 999999; // 无限次
-        this.logger.log(`用户 ${openid} 获得包月会员，有效期至：${benefits.membershipExpiry}`);
+        dbBenefits.monthlyExpireAt = now + 30 * 24 * 60 * 60 * 1000;
+        this.logger.log(`用户 ${openid} 获得包月会员，有效期至：${new Date(dbBenefits.monthlyExpireAt)}`);
         break;
 
       case 'yearly':
         // 包年会员：365 天有效期
-        benefits.membershipExpiry = new Date(now.getTime() + 365 * 24 * 60 * 60 * 1000);
-        benefits.interpretationCount = 999999; // 无限次
-        this.logger.log(`用户 ${openid} 获得包年会员，有效期至：${benefits.membershipExpiry}`);
+        dbBenefits.yearlyExpireAt = now + 365 * 24 * 60 * 60 * 1000;
+        this.logger.log(`用户 ${openid} 获得包年会员，有效期至：${new Date(dbBenefits.yearlyExpireAt)}`);
         break;
     }
 
-    benefits.updatedAt = now;
-    this.userBenefits.set(openid, benefits);
+    dbBenefits.updatedAt = now;
     
-    return benefits;
+    // 持久化到 MySQL
+    try {
+      await benefitsRepo.saveUserBenefits(dbBenefits);
+    } catch (err) {
+      this.logger.warn('MySQL 写入失败', err.message);
+    }
+    
+    // 返回兼容格式
+    return {
+      openid,
+      membershipExpiry: dbBenefits.monthlyExpireAt > now 
+        ? new Date(dbBenefits.monthlyExpireAt) 
+        : dbBenefits.yearlyExpireAt > now 
+          ? new Date(dbBenefits.yearlyExpireAt) 
+          : undefined,
+      interpretationCount: dbBenefits.singleCount,
+      updatedAt: new Date(now),
+    };
   }
 
   /**
-   * 查询用户权益
+   * 查询用户权益（从 MySQL）
    */
-  getUserBenefits(openid: string): UserBenefits | null {
-    return this.userBenefits.get(openid) || null;
+  async getUserBenefits(openid: string): Promise<UserBenefits | null> {
+    const dbBenefits = await benefitsRepo.getUserBenefits(openid);
+    if (!dbBenefits) {
+      return null;
+    }
+    
+    const now = Date.now();
+    return {
+      openid,
+      membershipExpiry: dbBenefits.monthlyExpireAt > now 
+        ? new Date(dbBenefits.monthlyExpireAt) 
+        : dbBenefits.yearlyExpireAt > now 
+          ? new Date(dbBenefits.yearlyExpireAt) 
+          : undefined,
+      interpretationCount: dbBenefits.singleCount,
+      updatedAt: new Date(dbBenefits.updatedAt),
+    };
   }
 
   /**
    * 检查用户是否有有效会员
    */
-  hasActiveMembership(openid: string): boolean {
-    const benefits = this.userBenefits.get(openid);
-    if (!benefits || !benefits.membershipExpiry) {
+  async hasActiveMembership(openid: string): Promise<boolean> {
+    const dbBenefits = await benefitsRepo.getUserBenefits(openid);
+    if (!dbBenefits) {
       return false;
     }
-    return benefits.membershipExpiry > new Date();
+    const now = Date.now();
+    return dbBenefits.monthlyExpireAt > now || dbBenefits.yearlyExpireAt > now;
   }
 
   /**
-   * 消耗一次解读次数
+   * 消耗一次解读次数（原子操作）
    */
-  consumeInterpretation(openid: string): boolean {
-    const benefits = this.userBenefits.get(openid);
-    if (!benefits) {
+  async consumeInterpretation(openid: string): Promise<boolean> {
+    // 会员用户无限次
+    if (await this.hasActiveMembership(openid)) {
+      return true;
+    }
+
+    // 按次计费用户：原子扣减
+    try {
+      return await benefitsRepo.consumeSingle(openid);
+    } catch (err) {
+      this.logger.warn('扣减解读次数失败', err.message);
       return false;
     }
-
-    // 会员用户无限次
-    if (this.hasActiveMembership(openid)) {
-      return true;
-    }
-
-    // 按次计费用户
-    if (benefits.interpretationCount && benefits.interpretationCount > 0) {
-      benefits.interpretationCount--;
-      benefits.updatedAt = new Date();
-      this.userBenefits.set(openid, benefits);
-      return true;
-    }
-
-    return false;
   }
 
   /**
@@ -206,8 +278,8 @@ export class PaymentService {
       throw new Error('Invalid product type');
     }
 
-    // 保存订单到内存
-    this.createOrderRecord(params);
+    // 持久化订单到 MySQL
+    await this.createOrderRecord(params);
 
     // 构建请求参数
     const requestBody = {

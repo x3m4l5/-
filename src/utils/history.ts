@@ -11,6 +11,10 @@ export interface HistoryRecord {
   result_summary: string
   result: any
   isPaid?: boolean
+  // 付费知识库集成新增字段
+  content_ref?: string        // 联合码key（如 "112"），用于查表消费知识库
+  paid_tier?: 'single' | 'monthly' | 'yearly'  // 付费档位
+  cloud_retain_until?: number // 云留存截止时间戳（created_at + 365天）
 }
 
 const HISTORY_KEY = 'numerology_history_v3'
@@ -62,6 +66,9 @@ export function saveRecord(params: {
   result_summary: string
   result: any
   isPaid?: boolean
+  content_ref?: string
+  paid_tier?: 'single' | 'monthly' | 'yearly'
+  cloud_retain_until?: number
 }): HistoryRecord | null {
   try {
     const records = getAllRecords()
@@ -75,6 +82,9 @@ export function saveRecord(params: {
       result_summary: params.result_summary,
       result: params.result,
       isPaid: params.isPaid,
+      content_ref: params.content_ref,
+      paid_tier: params.paid_tier,
+      cloud_retain_until: params.cloud_retain_until || (now + 365 * 24 * 60 * 60 * 1000), // 默认365天
     }
     const newRecords = [record, ...records].slice(0, MAX_RECORDS)
     Taro.setStorageSync(HISTORY_KEY, JSON.stringify(newRecords))

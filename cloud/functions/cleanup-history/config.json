@@ -1,0 +1,13 @@
+{
+  "name": "cleanup-history",
+  "version": "1.0.0",
+  "description": "清理365天前的历史记录",
+  "main": "index.js",
+  "triggers": [
+    {
+      "name": "dailyCleanup",
+      "type": "timer",
+      "config": "0 0 4 * * * *"
+    }
+  ]
+}
