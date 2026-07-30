@@ -233,12 +233,13 @@ export function calculatePhoneNumber(
   const F = root(calcC + calcD)
   const G = root(E + F)
 
-  const H = root(A + E)
-  const I = root(B + E)
+  // H~P 计算也使用 0转5 后的值
+  const H = root(calcA + E)
+  const I = root(calcB + E)
   const J = root(H + I)
 
-  const K = root(C + F)
-  const L = root(D + F)
+  const K = root(calcC + F)
+  const L = root(calcD + F)
   const M = root(K + L)
 
   const N = root(E + G)
@@ -246,14 +247,16 @@ export function calculatePhoneNumber(
   const P = root(O + N)
 
   // 5. A/B/C/D 联合码 (digit + G + root(digit+G))
+  // 显示用原始值，计算用 0转5 后的值
   const baseCodes = [
-    `${A}${G}${root(A + G)}`,
-    `${B}${G}${root(B + G)}`,
-    `${C}${G}${root(C + G)}`,
-    `${D}${G}${root(D + G)}`,
+    `${A}${G}${root(calcA + G)}`,
+    `${B}${G}${root(calcB + G)}`,
+    `${C}${G}${root(calcC + G)}`,
+    `${D}${G}${root(calcD + G)}`,
   ]
 
   // 6. 12组联合码
+  // ABCD位置显示原始值，E~P位置使用 0转5 后的计算结果
   const codesRaw = [
     [A, B, E],   // ABE
     [C, D, F],   // CDF
