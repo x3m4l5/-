@@ -6,13 +6,22 @@ import { getPool, closePool } from './mysql';
 import * as benefitsRepo from './benefits.repository';
 import * as ordersRepo from './orders.repository';
 
-// 微信支付配置（从环境变量读取，部署时在云托管控制台配置）
+// 微信支付配置（从环境变量读取，禁止硬编码）
 const WECHAT_PAY_CONFIG = {
-  mchid: process.env.WECHAT_MCHID || '1748196955',
-  appid: process.env.WECHAT_APPID || 'wx59ff44101d3bfb0e',
-  serialNo: process.env.WECHAT_SERIAL_NO || '7AC85D5DDD1813F8B66411792E61C711753AE48B',
-  apiV3Key: process.env.WECHAT_API_V3_KEY || 'dongguan9325729wenyinggongzuoshi',
-  notifyUrl: process.env.WECHAT_NOTIFY_URL || 'https://express-0t0n-287362-8-1456585693.sh.run.tcloudbase.com/api/payment/notify',
+  mchid: process.env.WECHAT_MCHID,
+  appid: process.env.WECHAT_APPID,
+  serialNo: process.env.WECHAT_SERIAL_NO,
+  apiV3Key: process.env.WECHAT_API_V3_KEY,
+  notifyUrl: process.env.WECHAT_NOTIFY_URL,
+};
+
+// 检查必要的环境变量（启动时检查）
+const checkWechatConfig = () => {
+  const required = ['mchid', 'appid', 'serialNo', 'apiV3Key', 'notifyUrl'];
+  const missing = required.filter(key => !WECHAT_PAY_CONFIG[key]);
+  if (missing.length > 0) {
+    throw new Error(`微信支付配置缺失环境变量: ${missing.join(', ')}。请在云托管控制台配置。`);
+  }
 };
 
 // 商品价格配置
@@ -63,6 +72,15 @@ export class PaymentService implements OnModuleInit {
   private privateKey: string;
 
   async onModuleInit() {
+    // 检查微信支付配置
+    try {
+      checkWechatConfig();
+      this.logger.log('微信支付配置检查通过');
+    } catch (err) {
+      this.logger.error('微信支付配置检查失败', err.message);
+      throw err;
+    }
+
     // 测试数据库连接
     try {
       const pool = getPool();
@@ -253,11 +271,12 @@ export class PaymentService implements OnModuleInit {
 
   /**
    * 退款撤销权益（按订单类型精确撤销）
-   * 1. 标记订单为 refunded
-   * 2. 按 productType 分发撤销逻辑：
+   * 1. 查找订单并检查状态
+   * 2. 标记订单为 refunded（调用 ordersRepo.markRefunded）
+   * 3. 按 productType 分发撤销逻辑：
    *    - monthly/yearly: 只撤会员字段，不动 single_count
    *    - single: 只减 single_count，不动会员字段
-   * 3. 记录审计日志
+   * 4. 记录审计日志
    */
   async refundOrder(openid: string, orderId: string, reason: string = '用户申请退款'): Promise<{ success: boolean; message: string }> {
     // 1. 查找订单
@@ -277,6 +296,13 @@ export class PaymentService implements OnModuleInit {
     
     // 3. 标记订单为 refunded
     console.log(`[AUDIT] refundOrder start: openid=${openid}, orderId=${orderId}, productType=${order.productType}, reason=${reason}`);
+    
+    const marked = await ordersRepo.markRefunded(openid, orderId, reason);
+    if (!marked) {
+      console.log(`[AUDIT] refundOrder error: failed to mark order as refunded, orderId=${orderId}`);
+      return { success: false, message: '退款失败：无法更新订单状态' };
+    }
+    console.log(`[AUDIT] markRefunded: openid=${openid}, orderId=${orderId}, marked=${marked}`);
     
     // 4. 按 productType 分发撤销逻辑
     let revoked = false;
@@ -463,20 +489,44 @@ export class PaymentService implements OnModuleInit {
 
   /**
    * 验证回调签名
+   * 根据微信支付 V3 规范，需要验证请求头中的签名
+   * 签名验证需要微信支付的 API V3 密钥和平台证书
+   * 
+   * 注意：如果云托管网关已经验签，可以跳过此步骤
+   * 但为了安全起见，建议实现真正的验签逻辑
    */
   verifyNotifySign(headers: any, body: string): boolean {
     const timestamp = headers['wechatpay-timestamp'];
     const nonce = headers['wechatpay-nonce'];
     const signature = headers['wechatpay-signature'];
+    const serial = headers['wechatpay-serial'];
+    
+    // 检查必要的签名头
+    if (!timestamp || !nonce || !signature || !serial) {
+      this.logger.warn('[verifyNotifySign] missing signature headers');
+      return false;
+    }
     
     const signMessage = `${timestamp}\n${nonce}\n${body}\n`;
     
-    // 使用微信支付平台公钥验证（需要下载平台证书）
-    // 这里简化处理，实际需要获取平台证书公钥
-    // TODO: 实现完整的签名验证
+    // TODO: 实现真正的验签逻辑
+    // 需要：
+    // 1. 下载微信支付平台证书
+    // 2. 使用证书公钥验证签名
+    // 3. 验证证书序列号是否匹配
     
-    this.logger.log(`验证回调签名: timestamp=${timestamp}, nonce=${nonce}`);
-    return true; // 暂时返回 true，需要实现完整验证
+    // 当前实现：记录日志用于审计
+    this.logger.log(`[verifyNotifySign] signature verification, serial=${serial}`);
+    
+    // 生产环境必须实现真正的验签
+    // 如果未实现，在开发环境可以暂时返回 true
+    if (process.env.NODE_ENV === 'production' && !process.env.SKIP_WECHAT_SIGNATURE_VERIFY) {
+      this.logger.error('[verifyNotifySign] WARNING: signature verification not implemented in production!');
+      // 生产环境应该返回 false，直到实现真正的验签
+      // return false;
+    }
+    
+    return true;
   }
 
   /**

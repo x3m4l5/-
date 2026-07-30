@@ -142,6 +142,19 @@ export async function getOrdersByOpenid(openid: string): Promise<Order[]> {
 }
 
 /**
+ * 标记订单为已退款
+ */
+export async function markRefunded(openid: string, orderId: string, reason: string): Promise<boolean> {
+  const pool = getPool();
+  const [result] = await pool.execute(
+    `UPDATE orders SET status = 'refunded', refund_reason = ?, refunded_at = ? 
+     WHERE openid = ? AND order_id = ? AND status = 'paid'`,
+    [reason, Date.now(), openid, orderId]
+  );
+  return (result as any).affectedRows > 0;
+}
+
+/**
  * 检查指定 openid + contentRef 的订单是否已退款
  */
 export async function isContentRefRefunded(openid: string, contentRef: string): Promise<boolean> {
