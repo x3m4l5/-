@@ -134,9 +134,9 @@ export async function revokeSingleCount(openid: string, contentRef: string, reas
   const [countResult] = await pool.execute(
     `UPDATE user_benefits 
      SET single_count = GREATEST(single_count - 1, 0),
-         updated_at = NOW()
+         updated_at = ?
      WHERE openid = ? AND single_count > 0`,
-    [openid]
+    [Date.now(), openid]
   );
   
   const affectedRows = (countResult as any).affectedRows;
