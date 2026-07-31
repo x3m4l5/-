@@ -507,7 +507,7 @@ export class PaymentService implements OnModuleInit {
     const ts = Number(timestamp);
     const now = Math.floor(Date.now() / 1000);
     if (isNaN(ts) || Math.abs(now - ts) > 300) {
-      this.logger.warn('[verifyNotifySign] timestamp out of range');
+      this.logger.warn('[verifyNotifySign] timestamp expired or invalid');
       return false;
     }
 
@@ -519,7 +519,10 @@ export class PaymentService implements OnModuleInit {
       return false;
     }
 
-    const signMessage = `${timestamp}\n${nonce}\n${body}\n`;
+    const signMessage = `${timestamp}
+${nonce}
+${body}
+`;
     try {
       const verified = crypto.verify(
         'RSA-SHA256',
@@ -559,7 +562,12 @@ export class PaymentService implements OnModuleInit {
       const urlPath = '/v3/certificates';
       const timestamp = Math.floor(Date.now() / 1000).toString();
       const nonceStr = this.generateNonceStr();
-      const signMessage = `${method}\n${urlPath}\n${timestamp}\n${nonceStr}\n\n`;
+      const signMessage = `${method}
+${urlPath}
+${timestamp}
+${nonceStr}
+
+`;
       const signature = this.sign(signMessage);
 
       const authorization = `WECHATPAY2-SHA256-RSA2048 mchid="${WECHAT_PAY_CONFIG.mchid}",nonce_str="${nonceStr}",signature="${signature}",timestamp="${timestamp}",serial_no="${WECHAT_PAY_CONFIG.serialNo}"`;
