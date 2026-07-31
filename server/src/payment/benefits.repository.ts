@@ -70,20 +70,22 @@ export async function getMembershipStatus(openid: string): Promise<{
 }> {
   const pool = getPool();
   const [rows] = await pool.execute(
-    `SELECT membership_type, membership_expire_at 
+    `SELECT monthly_expire_at, yearly_expire_at 
      FROM user_benefits 
-     WHERE openid = ? AND membership_type IN ('monthly', 'yearly') AND membership_expire_at > NOW()`,
+     WHERE openid = ?`,
     [openid]
   );
   
   if (Array.isArray(rows) && rows.length > 0) {
     const row = rows[0] as any;
-    const expireAt = new Date(row.membership_expire_at).getTime();
-    return {
-      membershipType: row.membership_type,
-      expireAt,
-      isActive: expireAt > Date.now(),
-    };
+    const now = Date.now();
+    // 优先判包年，再判包月（与 grantUserBenefits 的写入逻辑一致）
+    if (row.yearly_expire_at > now) {
+      return { membershipType: 'yearly', expireAt: row.yearly_expire_at, isActive: true };
+    }
+    if (row.monthly_expire_at > now) {
+      return { membershipType: 'monthly', expireAt: row.monthly_expire_at, isActive: true };
+    }
   }
   
   return {
@@ -100,13 +102,14 @@ export async function getMembershipStatus(openid: string): Promise<{
 export async function revokeMembership(openid: string, reason: string): Promise<boolean> {
   const pool = getPool();
   
+  // 会员退款：清 monthly/yearly 到期时间（与 schema 列对齐；不再用已删除的 membership_type 列）
   const [result] = await pool.execute(
     `UPDATE user_benefits 
-     SET membership_type = NULL, 
-         membership_expire_at = NULL,
-         updated_at = NOW()
-     WHERE openid = ? AND membership_type IS NOT NULL`,
-    [openid]
+     SET monthly_expire_at = 0, 
+         yearly_expire_at = 0,
+         updated_at = ?
+     WHERE openid = ? AND (monthly_expire_at > 0 OR yearly_expire_at > 0)`,
+    [Date.now(), openid]
   );
   
   const affectedRows = (result as any).affectedRows;
