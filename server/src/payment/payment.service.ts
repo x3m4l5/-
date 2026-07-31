@@ -70,6 +70,7 @@ export interface UserBenefits {
 export class PaymentService implements OnModuleInit {
   private readonly logger = new Logger(PaymentService.name);
   private privateKey: string;
+  private platformCerts: Map<string, string> = new Map();
 
   async onModuleInit() {
     // 检查微信支付配置
@@ -88,6 +89,13 @@ export class PaymentService implements OnModuleInit {
       this.logger.log('MySQL 数据库连接成功');
     } catch (err) {
       this.logger.warn('MySQL 数据库连接失败，将使用内存存储', err.message);
+    }
+
+    // 预加载微信平台证书（用于回调验签，失败不阻塞启动）
+    try {
+      await this.fetchPlatformCerts();
+    } catch (err) {
+      this.logger.warn('微信平台证书预加载失败，回调验签将在首次通知时重试', err.message);
     }
   }
 
@@ -314,7 +322,7 @@ export class PaymentService implements OnModuleInit {
     } else if (order.productType === 'single') {
       // 单码：只减 single_count，不动会员字段
       // contentRef 优先从订单记录读取，其次从 metadata 读取
-      const contentRef = order.contentRef || order.metadata?.contentRef;
+      const contentRef = order.contentRef;
       if (contentRef) {
         revoked = await benefitsRepo.revokeSingleCount(openid, contentRef, `refund:${orderId}:${reason}`);
         console.log(`[AUDIT] revokeSingleCount: openid=${openid}, orderId=${orderId}, contentRef=${contentRef}, revoked=${revoked}`);
@@ -332,18 +340,6 @@ export class PaymentService implements OnModuleInit {
       console.log(`[AUDIT] refundOrder warning: openid=${openid}, orderId=${orderId}, no benefits to revoke`);
       return { success: true, message: '退款成功，但用户无权益记录' };
     }
-  }
-
-  /**
-   * 检查用户是否有有效会员
-   */
-  private async hasActiveMembership(openid: string): Promise<boolean> {
-    const dbBenefits = await benefitsRepo.getBenefitsByOpenid(openid);
-    if (!dbBenefits) {
-      return false;
-    }
-    const now = Date.now();
-    return dbBenefits.monthlyExpireAt > now || dbBenefits.yearlyExpireAt > now;
   }
 
   /**
@@ -500,33 +496,122 @@ export class PaymentService implements OnModuleInit {
     const nonce = headers['wechatpay-nonce'];
     const signature = headers['wechatpay-signature'];
     const serial = headers['wechatpay-serial'];
-    
+
     // 检查必要的签名头
     if (!timestamp || !nonce || !signature || !serial) {
       this.logger.warn('[verifyNotifySign] missing signature headers');
       return false;
     }
-    
-    const signMessage = `${timestamp}\n${nonce}\n${body}\n`;
-    
-    // TODO: 实现真正的验签逻辑
-    // 需要：
-    // 1. 下载微信支付平台证书
-    // 2. 使用证书公钥验证签名
-    // 3. 验证证书序列号是否匹配
-    
-    // 当前实现：记录日志用于审计
-    this.logger.log(`[verifyNotifySign] signature verification, serial=${serial}`);
-    
-    // 生产环境必须实现真正的验签
-    // 如果未实现，在开发环境可以暂时返回 true
-    if (process.env.NODE_ENV === 'production' && !process.env.SKIP_WECHAT_SIGNATURE_VERIFY) {
-      this.logger.error('[verifyNotifySign] WARNING: signature verification not implemented in production!');
-      // 生产环境应该返回 false，直到实现真正的验签
-      // return false;
+
+    // 时间戳防重放：允许 5 分钟偏差
+    const ts = Number(timestamp);
+    const now = Math.floor(Date.now() / 1000);
+    if (isNaN(ts) || Math.abs(now - ts) > 300) {
+      this.logger.warn('[verifyNotifySign] timestamp out of range');
+      return false;
     }
-    
-    return true;
+
+    // 取出对应序列号的平台证书公钥（无证书则触发后台刷新并由微信重试）
+    const certPem = this.platformCerts.get(serial);
+    if (!certPem) {
+      this.logger.error(`[verifyNotifySign] platform cert not cached for serial=${serial}`);
+      this.fetchPlatformCerts().catch(e => this.logger.error('[verifyNotifySign] lazy cert refresh failed', e.message));
+      return false;
+    }
+
+    const signMessage = `${timestamp}\n${nonce}\n${body}\n`;
+    try {
+      const verified = crypto.verify(
+        'RSA-SHA256',
+        Buffer.from(signMessage, 'utf8'),
+        certPem,
+        Buffer.from(signature, 'base64')
+      );
+      if (!verified) {
+        this.logger.error('[verifyNotifySign] signature verify FAILED');
+        return false;
+      }
+      this.logger.log('[verifyNotifySign] signature verify OK');
+      return true;
+    } catch (err) {
+      this.logger.error('[verifyNotifySign] verify exception', err.message);
+      return false;
+    }
+  }
+
+  /**
+   * 确保平台证书已加载（供回调处理前调用；若已加载则跳过）
+   */
+  async ensurePlatformCerts(): Promise<void> {
+    if (this.platformCerts.size === 0) {
+      await this.fetchPlatformCerts();
+    }
+  }
+
+  /**
+   * 获取微信支付平台证书（带缓存）
+   * GET https://api.mch.weixin.qq.com/v3/certificates
+   */
+  private async fetchPlatformCerts(): Promise<void> {
+    try {
+      const url = 'https://api.mch.weixin.qq.com/v3/certificates';
+      const method = 'GET';
+      const urlPath = '/v3/certificates';
+      const timestamp = Math.floor(Date.now() / 1000).toString();
+      const nonceStr = this.generateNonceStr();
+      const signMessage = `${method}\n${urlPath}\n${timestamp}\n${nonceStr}\n\n`;
+      const signature = this.sign(signMessage);
+
+      const authorization = `WECHATPAY2-SHA256-RSA2048 mchid="${WECHAT_PAY_CONFIG.mchid}",nonce_str="${nonceStr}",signature="${signature}",timestamp="${timestamp}",serial_no="${WECHAT_PAY_CONFIG.serialNo}"`;
+
+      const response = await fetch(url, {
+        method: 'GET',
+        headers: {
+          'Accept': 'application/json',
+          'Authorization': authorization,
+        },
+      });
+
+      if (!response.ok) {
+        const errText = await response.text();
+        this.logger.error(`[fetchPlatformCerts] failed: ${response.status} ${errText}`);
+        return;
+      }
+
+      const result = await response.json();
+      const certs = result.data || [];
+      for (const item of certs) {
+        const encryptCert = item.encrypt_certificate;
+        if (!encryptCert) continue;
+        try {
+          const certPem = this.decryptPlatformCert(encryptCert);
+          this.platformCerts.set(item.serial_no, certPem);
+        } catch (e) {
+          this.logger.error('[fetchPlatformCerts] decrypt cert failed', e.message);
+        }
+      }
+      this.logger.log(`[fetchPlatformCerts] loaded ${this.platformCerts.size} platform cert(s)`);
+    } catch (err) {
+      this.logger.error('[fetchPlatformCerts] exception', err.message);
+    }
+  }
+
+  /**
+   * 用 APIv3 密钥解密平台证书（AES-256-GCM，authTag 为密文末 16 字节）
+   */
+  private decryptPlatformCert(encryptCert: { ciphertext: string; nonce: string; associated_data: string }): string {
+    const key = Buffer.from(WECHAT_PAY_CONFIG.apiV3Key as string, 'utf8');
+    const nonce = Buffer.from(encryptCert.nonce, 'utf8');
+    const associatedData = Buffer.from(encryptCert.associated_data || '', 'utf8');
+    const ciphertext = Buffer.from(encryptCert.ciphertext, 'base64');
+    const authTag = ciphertext.subarray(ciphertext.length - 16);
+    const data = ciphertext.subarray(0, ciphertext.length - 16);
+
+    const decipher = crypto.createDecipheriv('aes-256-gcm', key, nonce);
+    decipher.setAAD(associatedData);
+    decipher.setAuthTag(authTag);
+    const decrypted = Buffer.concat([decipher.update(data), decipher.final()]);
+    return decrypted.toString('utf8');
   }
 
   /**
@@ -534,21 +619,21 @@ export class PaymentService implements OnModuleInit {
    */
   decryptNotifyData(resource: any): any {
     const { algorithm, ciphertext, nonce, associated_data } = resource;
-    
-    const decipher = crypto.createDecipheriv(
-      'aes-256-gcm',
-      WECHAT_PAY_CONFIG.apiV3Key,
-      nonce
-    );
-    
-    decipher.setAAD(Buffer.from(associated_data));
-    decipher.setAuthTag(Buffer.from(ciphertext.slice(-24), 'base64'));
-    
-    const decrypted = Buffer.concat([
-      decipher.update(Buffer.from(ciphertext.slice(0, -24), 'base64')),
-      decipher.final(),
-    ]);
-    
+
+    // 微信支付 V3 规范：ciphertext 为 Base64，解码后末 16 字节为 GCM 认证标签
+    const key = Buffer.from(WECHAT_PAY_CONFIG.apiV3Key as string, 'utf8');
+    const nonceBuf = Buffer.from(nonce, 'utf8');
+    const associatedData = Buffer.from(associated_data || '', 'utf8');
+    const ciphertextBuf = Buffer.from(ciphertext, 'base64');
+    const authTag = ciphertextBuf.subarray(ciphertextBuf.length - 16);
+    const data = ciphertextBuf.subarray(0, ciphertextBuf.length - 16);
+
+    const decipher = crypto.createDecipheriv('aes-256-gcm', key, nonceBuf);
+    decipher.setAAD(associatedData);
+    decipher.setAuthTag(authTag);
+
+    const decrypted = Buffer.concat([decipher.update(data), decipher.final()]);
+
     return JSON.parse(decrypted.toString('utf8'));
   }
 }

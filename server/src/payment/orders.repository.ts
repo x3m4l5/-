@@ -166,3 +166,31 @@ export async function isContentRefRefunded(openid: string, contentRef: string): 
   
   return Array.isArray(rows) && rows.length > 0;
 }
+
+/**
+ * 按 openid + order_id 查询订单（退款专用，防越权查他人订单）
+ * 对应 payment.service.ts refundOrder 中 ordersRepo.getOrderByOrderId 调用
+ */
+export async function getOrderByOrderId(openid: string, orderId: string): Promise<Order | null> {
+  const pool = getPool();
+  const [rows] = await pool.execute(
+    'SELECT * FROM orders WHERE openid = ? AND order_id = ?',
+    [openid, orderId]
+  );
+
+  if (Array.isArray(rows) && rows.length > 0) {
+    const row = rows[0] as any;
+    return {
+      orderId: row.order_id,
+      openid: row.openid,
+      productType: row.product_type,
+      amount: row.amount,
+      status: row.status,
+      createdAt: row.created_at,
+      paidAt: row.paid_at || undefined,
+      wxTransactionId: row.wx_transaction_id || undefined,
+      contentRef: row.content_ref || undefined,
+    };
+  }
+  return null;
+}
