@@ -18,7 +18,7 @@ const safeHideToast = () => {
 const pollOrderStatus = async (outTradeNo: string, maxAttempts = 10, interval = 2000): Promise<boolean> => {
   for (let i = 0; i < maxAttempts; i++) {
     try {
-      const res = await Network.request({
+      const res = await Network.containerRequest({
         url: `/api/payment/order/status?outTradeNo=${outTradeNo}`,
         method: 'GET',
       })
@@ -80,7 +80,7 @@ export default function PaymentPage() {
       }
 
       // 查询当前权益状态（用于重复购买确认）
-      const benefitsRes = await Network.request({
+      const benefitsRes = await Network.containerRequest({
         url: '/api/payment/benefits/status',
         method: 'GET',
       })
@@ -127,7 +127,7 @@ export default function PaymentPage() {
         data: { openid, productType },
       })
 
-      safeHideToast()
+      Taro.hideLoading()
 
       console.log('[Payment] Create order response:', res)
 
@@ -151,7 +151,7 @@ export default function PaymentPage() {
       // 微信支付成功，轮询后端确认支付状态
       Taro.showLoading({ title: '确认支付结果...', mask: true })
       const paid = await pollOrderStatus(outTradeNo)
-      safeHideToast()
+      Taro.hideLoading()
 
       if (paid) {
         Taro.showToast({ title: '支付成功', icon: 'success' })
