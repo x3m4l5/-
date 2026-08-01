@@ -354,10 +354,12 @@ export default function Index() {
   // 保存历史（本地 + 云端）
   const saveHistory = useCallback((type: string, input: string, resultData: any, isPaid = false) => {
     const summaryParts: string[] = []
-    if (resultData?.codes) {
-      summaryParts.push(`联合码: ${resultData.codes.slice(0, 3).join('/')}`)
+    if (type === 'education') {
+      summaryParts.push('已生成专属成长方案解读')
+    } else if (resultData?.codes) {
+      summaryParts.push('已生成多维特质解读')
     }
-    if (resultData?.lifeCode) {
+    if (resultData?.lifeCode && type !== 'education') {
       summaryParts.push(`主性格: ${resultData.lifeCode}`)
     }
     if (resultData?.masterNum) {
@@ -464,7 +466,7 @@ export default function Index() {
       setInputType('education')
       setShowResult(true)
       finishProgress()
-      saveHistory('education', `${y}年${m}月${d}日`, r, true)
+      saveHistory('education', `${y}年${m}月${d}日`, r, false)
     }, 800)
   }, [eduYear, eduMonth, eduDay, eduGender, startProgress, finishProgress, saveHistory])
 

@@ -11,13 +11,13 @@ import {
   isSpecialUnionCode,
   root,
 } from '@/utils/numerology'
-import { combinedCodesFull, unionCode81 } from '@/utils/numerology-data'
 import { eduKnowledge } from '@/utils/edu-knowledge'
 import DigitalDisk from '@/components/DigitalDisk'
 import { getRecordById, type HistoryRecord } from '@/utils/history'
 
 export default function HistoryDetailPage() {
   const router = useRouter()
+  const [isInternal] = useState(() => Taro.getStorageSync('isInternal') || false)
   const [record] = useState<HistoryRecord | null>(() => {
     // 优先通过 id 查询本地存储
     const id = router.params.id
@@ -91,9 +91,8 @@ export default function HistoryDetailPage() {
 
   // 教育方案结果
   const renderEducationResult = () => {
-    const { A, B, C, D, E, F, G } = result
+    const { E, F, G } = result
     const efgCode = `${E}${F}${G}`
-    const basicInterpretation = combinedCodesFull[efgCode] || unionCode81[efgCode] || '暂无解读'
     const eduInterp = eduKnowledge[efgCode] || null
     const gender = result.gender || 'male'
 
@@ -109,14 +108,7 @@ export default function HistoryDetailPage() {
 
         <ScrollView scrollY ref={scrollRef} style={{ height: 'calc(100vh - 44px)' }}>
           <View className="px-5 py-5">
-            <DigitalDisk
-              a={A} b={B} c={C} d={D}
-              inputLabels={{ a: '日期', b: '月份', c: '世纪', d: '年代' }}
-            />
-
-            {renderResultCard(`主性格联合码 ${efgCode}`, (
-              <Text className="block text-sm text-[#666] leading-relaxed">{basicInterpretation}</Text>
-            ))}
+            {/* education 只显示成长方案解读，不显示数字盘/联合码 */}
 
             {eduInterp && renderResultCard('成长方案解读', (
               <View>
@@ -328,8 +320,8 @@ export default function HistoryDetailPage() {
 
         <ScrollView scrollY ref={scrollRef} style={{ height: 'calc(100vh - 44px)' }}>
           <View className="px-5 py-5">
-            {/* 板块1：数理盘 */}
-            <DigitalDisk
+            {/* 板块1：数理盘 - 仅内部模式 */}
+            {isInternal && <DigitalDisk
               a={A} b={B} c={C} d={D}
               inputLabels={isBirthday ? { a: '日期', b: '月份', c: '世纪', d: '年代' } : undefined}
               onCodeClick={(code: string) => {
@@ -338,10 +330,10 @@ export default function HistoryDetailPage() {
                   codeRefs.current[idx]?.scrollIntoView({ behavior: 'smooth', block: 'center' })
                 }
               }}
-            />
+            />}
 
-            {/* 板块2：12组联合码 */}
-            {renderResultCard('12组联合码', (
+            {/* 板块2：12组联合码 - 仅内部模式 */}
+            {isInternal && renderResultCard('12组联合码', (
               <View>
                 {codes.map((code: string, idx: number) => {
                   const isSpecial = isBirthday && isSpecialUnionCode(code)
@@ -373,14 +365,14 @@ export default function HistoryDetailPage() {
               </View>
             ))}
 
-            {/* 板块3：基础数字位血亲定位 */}
-            {renderBloodRelation(result, gender, isBirthday)}
+            {/* 板块3：基础数字位血亲定位 - 仅内部模式 */}
+            {isInternal && renderBloodRelation(result, gender, isBirthday)}
 
-            {/* 板块4：十神关系分析 */}
-            {renderShiShenAnalysis(result, gender)}
+            {/* 板块4：十神关系分析 - 仅内部模式 */}
+            {isInternal && renderShiShenAnalysis(result, gender)}
 
-            {/* 板块5：血亲链推演 */}
-            {renderBloodChain(result, gender)}
+            {/* 板块5：血亲链推演 - 仅内部模式 */}
+            {isInternal && renderBloodChain(result, gender)}
 
             {/* 板块6：免责声明 */}
             {renderDisclaimer()}
