@@ -1,3 +1,4 @@
+import './polyfills';
 import { PropsWithChildren, useEffect } from 'react';
 import Taro from '@tarojs/taro';
 import { LucideTaroProvider } from 'lucide-react-taro';
