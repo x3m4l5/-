@@ -359,12 +359,6 @@ export default function Index() {
     } else if (resultData?.codes) {
       summaryParts.push('已生成多维特质解读')
     }
-    if (resultData?.lifeCode && type !== 'education') {
-      summaryParts.push(`主性格: ${resultData.lifeCode}`)
-    }
-    if (resultData?.masterNum) {
-      summaryParts.push(`主性格: ${resultData.masterNum}`)
-    }
     const summary = summaryParts.join(' | ') || '已解读'
 
     // 保存到本地存储
