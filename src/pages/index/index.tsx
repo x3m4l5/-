@@ -148,7 +148,7 @@ export default function Index() {
   // 权益状态
   const [quota, setQuota] = useState(0)
   const [isMember, setIsMember] = useState(false)
-  const [isInternal] = useState(false) // 内部模式（通过关于页隐藏入口触发）
+  const [isInternal] = useState(() => Taro.getStorageSync('isInternal') || false) // 内部模式（通过关于页隐藏入口触发）
   const [eduUnlocked, setEduUnlocked] = useState(false) // 教育方案是否已解锁
 
   // 宫格导航
@@ -199,7 +199,7 @@ export default function Index() {
       const resData = res.data as any
       if (resData.code === 200 && resData.data) {
         setQuota(resData.data.singleQuota || 0)
-        setIsMember(resData.data.membership?.isActive || false)
+        setIsMember(resData.data.isActive || false)
       }
     }).catch(() => {})
   }, [showResult])
@@ -214,7 +214,7 @@ export default function Index() {
     const resData = res.data as any
     if (resData.code === 200 && resData.data) {
       const q = resData.data.singleQuota || 0
-      const m = resData.data.membership?.isActive || false
+      const m = resData.data.isActive || false
       if (!m && q <= 0) {
         Taro.showModal({
           title: '余额不足',
@@ -230,11 +230,14 @@ export default function Index() {
       }
     }
     
+    // 构造生日参数
+    const birthday = `${eduYear}-${eduMonth}-${eduDay}`
+    
     // 消耗
     const consumeRes = await Network.containerRequest({
       url: '/api/interpretation/consume',
       method: 'POST',
-      data: { type: 'education' },
+      data: { birthday },
     })
     const consumeData = consumeRes.data as any
     if (consumeData.code === 200 && consumeData.data?.success) {
@@ -873,93 +876,6 @@ export default function Index() {
               </View>
             ))}
 
-            {/* 免费预览部分：数理盘 + 联合码 + 基础数字位 */}
-            {/* 数理盘 */}
-            <DigitalDisk
-              a={result.A} b={result.B} c={result.C} d={result.D}
-              inputLabels={{ a: '日期', b: '月份', c: '世纪', d: '年代' }}
-              onCodeClick={(code) => {
-                const idx = result.codes.indexOf(code)
-                if (idx >= 0 && codeRefs.current[idx]) {
-                  codeRefs.current[idx]?.scrollIntoView({ behavior: 'smooth', block: 'center' })
-                }
-              }}
-            />
-
-            {/* 12组联合码 */}
-            {renderResultCard('12组联合码', (
-              <View>
-                {result.codes.map((code: string, idx: number) => {
-                  const isSpecial = isSpecialUnionCode(code)
-                  const kbLabel = isSpecial ? '19组' : '81组'
-                  const interpretation = getUnionCodeInterpretation(code, '0')
-                  const digit3 = parseInt(code[2])
-                  const dayMaster = result.G
-                  const shiShen = getShiShen(dayMaster, digit3)
-                  const bloodLabel = getBloodLabel(shiShen, eduGender)
-                  return (
-                    <View key={idx} ref={(el) => { codeRefs.current[idx] = el }} className='mb-4 pb-4 border-b last:border-b-0 last:mb-0 last:pb-0' style={{ borderColor: '#F5F5F5' }}>
-                      <View className='flex items-center gap-2 mb-2 flex-wrap'>
-                        <Text className='block text-base font-bold text-[#8B7355]'>{code}</Text>
-                        <Badge className='text-xs' style={{ backgroundColor: '#F5F5F5', color: '#999999' }}>
-                          <Text className='text-xs' style={{ color: '#999999' }}>{kbLabel}</Text>
-                        </Badge>
-                        <Badge className='text-xs' style={{ backgroundColor: '#F0EBF5', color: '#9B7ED8' }}>
-                          <Text className='text-xs' style={{ color: '#9B7ED8' }}>{shiShen}</Text>
-                        </Badge>
-                        {bloodLabel && (
-                          <Badge className='text-xs' style={{ backgroundColor: '#E8F5EE', color: '#6BC78F' }}>
-                            <Text className='text-xs' style={{ color: '#6BC78F' }}>→ {bloodLabel}</Text>
-                          </Badge>
-                        )}
-                      </View>
-                      <Text className='block text-sm text-[#666666] leading-relaxed'>{interpretation}</Text>
-                    </View>
-                  )
-                })}
-              </View>
-            ))}
-
-            {/* 基础数字位血亲定位 */}
-            {renderResultCard('基础数字位血亲定位', (
-              <View>
-                {(() => {
-                  const baseCodeList = result.baseCodes || getBaseCodes(result)
-                  const posLabels = ['A', 'B', 'C', 'D']
-                  const digits = [result.A, result.B, result.C, result.D]
-                  return posLabels.map((pos, idx) => {
-                    const digit = digits[idx]
-                    const code = baseCodeList[idx]
-                    const isSpecial = isSpecialUnionCode(code)
-                    const kbLabel = isSpecial ? '19组' : '81组'
-                    const interpretation = getUnionCodeInterpretation(code, pos)
-                    const dayMaster = result.G
-                    const shiShen = getShiShen(dayMaster, digit)
-                    const bloodLabel = getBloodLabel(shiShen, eduGender)
-                    return (
-                      <View key={pos} className='mb-4 pb-4 border-b last:border-b-0 last:mb-0 last:pb-0' style={{ borderColor: '#F5F5F5' }}>
-                        <View className='flex items-center gap-2 mb-2 flex-wrap'>
-                          <Text className='block text-base font-bold text-[#8B7355]'>{pos}位: {code}</Text>
-                          <Badge className='text-xs' style={{ backgroundColor: '#F5F5F5', color: '#999999' }}>
-                            <Text className='text-xs' style={{ color: '#999999' }}>{kbLabel}</Text>
-                          </Badge>
-                          <Badge className='text-xs' style={{ backgroundColor: '#F0EBF5', color: '#9B7ED8' }}>
-                            <Text className='text-xs' style={{ color: '#9B7ED8' }}>{shiShen}</Text>
-                          </Badge>
-                          {bloodLabel && (
-                            <Badge className='text-xs' style={{ backgroundColor: '#E8F5EE', color: '#6BC78F' }}>
-                              <Text className='text-xs' style={{ color: '#6BC78F' }}>→ {bloodLabel}</Text>
-                            </Badge>
-                          )}
-                        </View>
-                        <Text className='block text-sm text-[#666666] leading-relaxed'>{interpretation}</Text>
-                      </View>
-                    )
-                  })
-                })()}
-              </View>
-            ))}
-
             {/* 教育方案专属内容 - 需要解锁 */}
             {canView ? (
               <>
@@ -1058,20 +974,22 @@ export default function Index() {
         {renderNavBar(titleMap[inputType] || '解读结果', true, true)}
         <ScrollView scrollY ref={scrollRef} onScroll={handleScroll} style={{ height: 'calc(100vh - 44px)' }}>
           <View className='px-5 py-5'>
-            {/* 数理盘 */}
-            <DigitalDisk
-              a={A} b={B} c={C} d={D}
-              inputLabels={isBirthday ? { a: '日期', b: '月份', c: '世纪', d: '年代' } : undefined}
-              onCodeClick={(code) => {
-                const idx = codes.indexOf(code)
-                if (idx >= 0 && codeRefs.current[idx]) {
-                  codeRefs.current[idx]?.scrollIntoView({ behavior: 'smooth', block: 'center' })
-                }
-              }}
-            />
+            {/* 数理盘 - 仅内部模式显示 */}
+            {isInternal && (
+              <DigitalDisk
+                a={A} b={B} c={C} d={D}
+                inputLabels={isBirthday ? { a: '日期', b: '月份', c: '世纪', d: '年代' } : undefined}
+                onCodeClick={(code) => {
+                  const idx = codes.indexOf(code)
+                  if (idx >= 0 && codeRefs.current[idx]) {
+                    codeRefs.current[idx]?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+                  }
+                }}
+              />
+            )}
 
-            {/* 12组联合码 */}
-            {renderResultCard('12组联合码', (
+            {/* 12组联合码 - 仅内部模式显示 */}
+            {isInternal && renderResultCard('多维特质拆解', (
               <View>
                 {codes.map((code: string, idx: number) => {
                   const isSpecial = isBirthday && isSpecialUnionCode(code)
@@ -1083,7 +1001,6 @@ export default function Index() {
                   return (
                     <View key={idx} ref={(el) => { codeRefs.current[idx] = el }} className='mb-4 pb-4 border-b last:border-b-0 last:mb-0 last:pb-0' style={{ borderColor: '#F5F5F5' }}>
                       <View className='flex items-center gap-2 mb-2 flex-wrap'>
-                        <Text className='block text-base font-bold text-[#8B7355]'>{code}</Text>
                         <Badge className='text-xs' style={{ backgroundColor: '#F5F5F5', color: '#999999' }}>
                           <Text className='text-xs' style={{ color: '#999999' }}>{kbLabel}</Text>
                         </Badge>
@@ -1103,8 +1020,8 @@ export default function Index() {
               </View>
             ))}
 
-            {/* 基础数字位血亲定位 */}
-            {renderResultCard('基础数字位血亲定位', (
+            {/* 基础数字位血亲定位 - 仅内部模式显示 */}
+            {isInternal && renderResultCard('基础数字位定位', (
               <View>
                 {(() => {
                   const baseCodeList = baseCodes || getBaseCodes(result)
@@ -1121,7 +1038,7 @@ export default function Index() {
                     return (
                       <View key={pos} className='mb-4 pb-4 border-b last:border-b-0 last:mb-0 last:pb-0' style={{ borderColor: '#F5F5F5' }}>
                         <View className='flex items-center gap-2 mb-2 flex-wrap'>
-                          <Text className='block text-base font-bold text-[#8B7355]'>{pos}位: {code}</Text>
+                          <Text className='block text-base font-bold text-[#8B7355]'>{pos}位</Text>
                           <Badge className='text-xs' style={{ backgroundColor: '#F5F5F5', color: '#999999' }}>
                             <Text className='text-xs' style={{ color: '#999999' }}>{kbLabel}</Text>
                           </Badge>
@@ -1142,8 +1059,8 @@ export default function Index() {
               </View>
             ))}
 
-            {/* 十神关系分析 */}
-            {renderResultCard('十神关系分析', (
+            {/* 十神关系分析 - 仅内部模式显示 */}
+            {isInternal && renderResultCard('十神关系分析', (
               <View>
                 {(() => {
                   const positions: [string, number][] = [
@@ -1168,8 +1085,8 @@ export default function Index() {
               </View>
             ))}
 
-            {/* 血亲链推演 */}
-            {renderResultCard('血亲链推演', (
+            {/* 血亲链推演 - 仅内部模式显示 */}
+            {isInternal && renderResultCard('血亲链推演', (
               <View>
                 {(() => {
                   const fatherNum = (() => {
@@ -1435,7 +1352,7 @@ export default function Index() {
 
               <ScrollView scrollY style={{ maxHeight: '50vh' }}>
                 <Text className='block text-sm text-[#666666] leading-relaxed mb-2'>
-                  教育的核心，始于读懂孩子本身。每个孩子的天性独一无二，照搬大众化养育模式，极易错失培养时机、造成亲子隔阂。本文影数字盘依托专属数理体系完成深度拆解，围绕五大核心维度定制全套个性化教育方案。
+                  教育的核心，始于读懂孩子本身。每个孩子的天性独一无二，照搬大众化养育模式，极易错失培养时机、造成亲子隔阂。本文影专属成长方案依托专属体系完成深度拆解，围绕五大核心维度定制全套个性化教育方案。
                 </Text>
                 <Text className='block text-sm text-[#666666] leading-relaxed mb-1'>
                   一、剖析整体性格特点，摸清内在处事模式与情绪特质；
