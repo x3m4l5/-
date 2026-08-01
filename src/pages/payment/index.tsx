@@ -50,8 +50,8 @@ export default function PaymentPage() {
         return
       }
 
-      // 调用后端创建订单
-      const res = await Network.request({
+      // 调用后端创建订单（云托管容器调用，免备案免白名单）
+      const res = await Network.containerRequest({
         url: '/api/payment/create-order',
         method: 'POST',
         data: { openid, productType },

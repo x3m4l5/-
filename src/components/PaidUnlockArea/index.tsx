@@ -46,7 +46,7 @@ export default function PaidUnlockArea({ contentRef, onPaid }: PaidUnlockAreaPro
 
           if (historyRes.data && historyRes.data.length > 0) {
             // 2. 单码有购买记录，再查后端是否已退款
-            const refundRes = await Network.request({
+            const refundRes = await Network.containerRequest({
               url: `/api/payment/order/refund-status?contentRef=${contentRef}`,
               method: 'GET',
             })
@@ -72,7 +72,7 @@ export default function PaidUnlockArea({ contentRef, onPaid }: PaidUnlockAreaPro
 
       // 3. 再查会员状态（后端接口 /api/payment/benefits/status）
       // 云托管自动注入 X-WX-OPENID header，前端不传 openid
-      const statusRes = await Network.request({
+      const statusRes = await Network.containerRequest({
         url: '/api/payment/benefits/status',
         method: 'GET',
       })
@@ -111,7 +111,7 @@ export default function PaidUnlockArea({ contentRef, onPaid }: PaidUnlockAreaPro
       }
 
       // 调用后端创建订单
-      const res = await Network.request({
+      const res = await Network.containerRequest({
         url: '/api/payment/create-order',
         method: 'POST',
         data: { productType, contentRef },
