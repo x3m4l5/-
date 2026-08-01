@@ -6,6 +6,7 @@ import '@/app.css';
 import { Toaster } from '@/components/ui/toast';
 import { Preset } from './presets';
 import { initCloud, login } from '@/utils/cloud';
+import { Network } from '@/network';
 
 const App = ({ children }: PropsWithChildren) => {
   useEffect(() => {
@@ -15,6 +16,7 @@ const App = ({ children }: PropsWithChildren) => {
       const ok = initCloud();
       if (ok) {
         login().catch(() => {});
+        Network.preloadContainerCloud(); // 提前预热跨环境云调用，避免首次支付 callContainer 102002 超时
       }
     }
   }, []);

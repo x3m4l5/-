@@ -41,7 +41,7 @@ export default function ProfilePage() {
       icon: <CreditCard size={20} color="#8B7355" />,
       label: '付费记录',
       onClick: () => {
-        Taro.navigateTo({ url: '/pages/history/index' })
+        Taro.switchTab({ url: '/pages/history/index' })
       },
     },
     {

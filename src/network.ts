@@ -86,4 +86,19 @@ export namespace Network {
             header: { 'X-WX-SERVICE': CLOUD_RUN_SERVICE, ...(option.header || {}) },
         })
     }
+
+    /**
+     * 预热云托管 Cloud 实例（App 启动时调用，避免支付页冷启动延迟）。
+     * 仅小程序端生效，非小程序端直接返回。
+     */
+    export const preloadContainerCloud = async (): Promise<void> => {
+        const isWeapp = Taro.getEnv() === Taro.ENV_TYPE.WEAPP
+        if (!isWeapp) return
+        try {
+            await getContainerCloud()
+        } catch (e) {
+            // 预热失败不阻塞启动，支付时会重试
+            console.warn('[Network] 云托管预热失败:', e)
+        }
+    }
 }

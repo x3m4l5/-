@@ -81,7 +81,7 @@ export default function PaymentPage() {
       
       // 延迟跳转历史记录页
       setTimeout(() => {
-        Taro.navigateTo({ url: '/pages/history/index' })
+        Taro.switchTab({ url: '/pages/history/index' })
       }, 1500)
     } catch (error: any) {
       console.error('[Payment] Error:', error)
