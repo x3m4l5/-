@@ -246,4 +246,41 @@ export class PaymentController {
     const isRefunded = await isContentRefRefunded(openid, contentRef);
     return { code: 0, msg: 'success', data: { isRefunded } };
   }
+
+  /**
+   * 查询订单支付状态（用于前端轮询确认支付结果）
+   * GET /api/payment/order/status?outTradeNo=xxx
+   * 返回订单状态：pending/paid/refunded/closed
+   */
+  @Get('order/status')
+  async getOrderStatus(
+    @Headers('x-wx-openid') openid: string,
+    @Query('outTradeNo') outTradeNo: string
+  ) {
+    if (!openid) {
+      return { code: 400, msg: 'openid is required (from cloud gateway)', data: null };
+    }
+    if (!outTradeNo) {
+      return { code: 400, msg: 'outTradeNo is required', data: null };
+    }
+
+    const order = await getOrder(outTradeNo);
+    
+    // 防越权：只能查询自己的订单
+    if (!order || order.openid !== openid) {
+      return { code: 404, msg: 'order not found', data: null };
+    }
+
+    return {
+      code: 200,
+      msg: 'success',
+      data: {
+        outTradeNo: order.orderId,
+        status: order.status, // pending / paid / refunded / closed
+        paidAt: order.paidAt,
+        productType: order.productType,
+        contentRef: order.contentRef,
+      },
+    };
+  }
 }

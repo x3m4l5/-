@@ -153,14 +153,10 @@ export default function HistoryDetailPage() {
               </View>
             ))}
 
-            {/* 血亲定位（教育方案也需要） */}
-            {renderBloodRelation(result, gender, featureType === 'birthday')}
-
-            {/* 十神关系 */}
-            {renderShiShenAnalysis(result, gender)}
-
-            {/* 血亲链 */}
-            {renderBloodChain(result, gender)}
+            {/* 教育方案不显示命理板块（血亲定位/十神/血亲链） */}
+            {featureType !== 'education' && renderBloodRelation(result, gender, featureType === 'birthday')}
+            {featureType !== 'education' && renderShiShenAnalysis(result, gender)}
+            {featureType !== 'education' && renderBloodChain(result, gender)}
 
             {/* 免责声明 */}
             {renderDisclaimer()}

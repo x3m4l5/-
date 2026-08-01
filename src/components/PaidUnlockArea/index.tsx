@@ -102,6 +102,7 @@ export default function PaidUnlockArea({ contentRef, onPaid }: PaidUnlockAreaPro
   const handlePay = async (productType: string) => {
     setLoading(true)
     setSelectedProduct(productType)
+    let outTradeNo = ''
 
     try {
       const openid = getOpenid()
@@ -126,6 +127,7 @@ export default function PaidUnlockArea({ contentRef, onPaid }: PaidUnlockAreaPro
       }
 
       const { timeStamp, nonceStr, package: packageStr, signType, paySign } = resData.data
+      outTradeNo = resData.data.outTradeNo
 
       // 调起微信支付
       await Taro.requestPayment({
@@ -136,18 +138,30 @@ export default function PaidUnlockArea({ contentRef, onPaid }: PaidUnlockAreaPro
         paySign,
       })
 
-      // 支付成功
-      Taro.showToast({ title: '支付成功', icon: 'success' })
-      setIsPaid(true)
-      loadPaidContent()
+      // 支付成功，轮询后端确认订单状态
+      Taro.showToast({ title: '支付处理中...', icon: 'loading', duration: 0 })
+      
+      const confirmed = await pollOrderStatus(outTradeNo, 10, 2000)
+      
+      Taro.hideToast()
+      
+      if (confirmed) {
+        Taro.showToast({ title: '支付成功', icon: 'success' })
+        setIsPaid(true)
+        loadPaidContent()
 
-      // 写入 history_records 补3字段
-      await saveHistoryRecord(productType)
+        // 写入 history_records 补3字段
+        await saveHistoryRecord(productType)
 
-      // 触发回调
-      onPaid?.()
+        // 触发回调
+        onPaid?.()
+      } else {
+        // 轮询超时，不解锁，提示用户
+        Taro.showToast({ title: '支付确认中，请稍后查看', icon: 'none', duration: 3000 })
+      }
     } catch (error: any) {
       console.error('[PaidUnlockArea] Payment error:', error)
+      Taro.hideToast()
       
       if (error.errMsg?.includes('cancel')) {
         Taro.showToast({ title: '已取消支付', icon: 'none' })
@@ -158,6 +172,32 @@ export default function PaidUnlockArea({ contentRef, onPaid }: PaidUnlockAreaPro
       setLoading(false)
       setSelectedProduct(null)
     }
+  }
+
+  // 轮询订单状态
+  const pollOrderStatus = async (outTradeNo: string, maxRetries: number, interval: number): Promise<boolean> => {
+    for (let i = 0; i < maxRetries; i++) {
+      try {
+        const res = await Network.containerRequest({
+          url: `/api/payment/order/status?outTradeNo=${outTradeNo}`,
+          method: 'GET',
+        })
+
+        if (res.data?.code === 200 && res.data?.data) {
+          const { status } = res.data.data
+          if (status === 'paid') {
+            return true
+          }
+        }
+      } catch (err) {
+        console.error(`[PaidUnlockArea] Poll order status error (attempt ${i + 1}):`, err)
+      }
+      
+      // 等待后重试
+      await new Promise(resolve => setTimeout(resolve, interval))
+    }
+    
+    return false
   }
 
   // 保存历史记录（补3字段）
@@ -172,6 +212,15 @@ export default function PaidUnlockArea({ contentRef, onPaid }: PaidUnlockAreaPro
       const now = new Date()
       const retainUntil = new Date(now.getTime() + 365 * 24 * 60 * 60 * 1000) // 365天后
 
+      // 生成 result 字段（包含付费知识库完整内容）
+      const resultData = {
+        education: {
+          code: contentRef,
+          fullText: paidContent,
+          paidTier,
+        },
+      }
+
       await db.collection('history_records').add({
         data: {
           openid,
@@ -182,6 +231,7 @@ export default function PaidUnlockArea({ contentRef, onPaid }: PaidUnlockAreaPro
           feature_type: 'education',
           input: contentRef,
           is_paid: true,
+          result: JSON.stringify(resultData),
         },
       })
     } catch (err) {
