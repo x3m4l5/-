@@ -5,6 +5,35 @@ import { Network } from '@/network'
 import { getOpenid } from '@/utils/cloud'
 import './index.css'
 
+// 安全隐藏 Toast（防止空调用崩溃）
+const safeHideToast = () => {
+  try {
+    Taro.hideToast()
+  } catch (e) {
+    // ignore
+  }
+}
+
+// 轮询订单状态
+const pollOrderStatus = async (outTradeNo: string, maxAttempts = 10, interval = 2000): Promise<boolean> => {
+  for (let i = 0; i < maxAttempts; i++) {
+    try {
+      const res = await Network.request({
+        url: `/api/payment/order/status?outTradeNo=${outTradeNo}`,
+        method: 'GET',
+      })
+      const resData = res.data as any
+      if (resData.code === 200 && resData.data?.status === 'paid') {
+        return true
+      }
+    } catch (e) {
+      console.error('[Payment] Poll error:', e)
+    }
+    await new Promise(resolve => setTimeout(resolve, interval))
+  }
+  return false
+}
+
 // 商品配置
 const PRODUCTS = [
   {
@@ -50,12 +79,55 @@ export default function PaymentPage() {
         return
       }
 
+      // 查询当前权益状态（用于重复购买确认）
+      const benefitsRes = await Network.request({
+        url: '/api/payment/benefits/status',
+        method: 'GET',
+      })
+      const benefitsData = benefitsRes.data as any
+      if (benefitsData.code === 200) {
+        const { singleRemain, membership } = benefitsData.data
+        // 单次资格累加：如果已有单次资格，提示用户
+        if (productType === 'single' && singleRemain > 0) {
+          const confirmResult = await Taro.showModal({
+            title: '重复购买确认',
+            content: `您还有 ${singleRemain} 次解读资格未使用，确定要再购买一次吗？`,
+            confirmText: '继续购买',
+            cancelText: '取消',
+          })
+          if (!confirmResult.confirm) {
+            setLoading(false)
+            setSelectedProduct(null)
+            return
+          }
+        }
+        // 会员重复购买确认
+        if ((productType === 'monthly' || productType === 'yearly') && membership?.isActive) {
+          const confirmResult = await Taro.showModal({
+            title: '重复购买确认',
+            content: '您已是会员，确定要再次购买吗？新会员时长将在当前会员到期后累加。',
+            confirmText: '继续购买',
+            cancelText: '取消',
+          })
+          if (!confirmResult.confirm) {
+            setLoading(false)
+            setSelectedProduct(null)
+            return
+          }
+        }
+      }
+
+      // 显示加载中
+      Taro.showLoading({ title: '创建订单中...', mask: true })
+
       // 调用后端创建订单（云托管容器调用，免备案免白名单）
       const res = await Network.containerRequest({
         url: '/api/payment/create-order',
         method: 'POST',
         data: { openid, productType },
       })
+
+      safeHideToast()
 
       console.log('[Payment] Create order response:', res)
 
@@ -65,7 +137,7 @@ export default function PaymentPage() {
         return
       }
 
-      const { timeStamp, nonceStr, package: packageStr, signType, paySign } = resData.data
+      const { timeStamp, nonceStr, package: packageStr, signType, paySign, outTradeNo } = resData.data
 
       // 调起微信支付
       await Taro.requestPayment({
@@ -76,14 +148,25 @@ export default function PaymentPage() {
         paySign,
       })
 
-      // 支付成功
-      Taro.showToast({ title: '支付成功', icon: 'success' })
-      
-      // 延迟跳转历史记录页
-      setTimeout(() => {
-        Taro.switchTab({ url: '/pages/history/index' })
-      }, 1500)
+      // 微信支付成功，轮询后端确认支付状态
+      Taro.showLoading({ title: '确认支付结果...', mask: true })
+      const paid = await pollOrderStatus(outTradeNo)
+      safeHideToast()
+
+      if (paid) {
+        Taro.showToast({ title: '支付成功', icon: 'success' })
+        // 延迟跳转历史记录页
+        setTimeout(() => {
+          Taro.switchTab({ url: '/pages/history/index' })
+        }, 1500)
+      } else {
+        Taro.showToast({ title: '支付结果确认中，请稍后查看', icon: 'none' })
+        setTimeout(() => {
+          Taro.switchTab({ url: '/pages/history/index' })
+        }, 2000)
+      }
     } catch (error: any) {
+      safeHideToast()
       console.error('[Payment] Error:', error)
       
       if (error.errMsg?.includes('cancel')) {

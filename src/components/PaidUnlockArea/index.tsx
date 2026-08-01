@@ -98,6 +98,15 @@ export default function PaidUnlockArea({ contentRef, onPaid }: PaidUnlockAreaPro
     }
   }
 
+  // 安全隐藏 Toast（防止空调用崩溃）
+  const safeHideToast = () => {
+    try {
+      Taro.hideToast()
+    } catch (e) {
+      // ignore
+    }
+  }
+
   // 发起支付
   const handlePay = async (productType: string) => {
     setLoading(true)
@@ -111,12 +120,55 @@ export default function PaidUnlockArea({ contentRef, onPaid }: PaidUnlockAreaPro
         return
       }
 
+      // 查询当前权益状态（用于重复购买确认）
+      const benefitsRes = await Network.containerRequest({
+        url: '/api/payment/benefits/status',
+        method: 'GET',
+      })
+      const benefitsData = benefitsRes.data as any
+      if (benefitsData.code === 200) {
+        const { singleRemain, membership } = benefitsData.data
+        // 单次资格累加：如果已有单次资格，提示用户
+        if (productType === 'single' && singleRemain > 0) {
+          const confirmResult = await Taro.showModal({
+            title: '重复购买确认',
+            content: `您还有 ${singleRemain} 次解读资格未使用，确定要再购买一次吗？`,
+            confirmText: '继续购买',
+            cancelText: '取消',
+          })
+          if (!confirmResult.confirm) {
+            setLoading(false)
+            setSelectedProduct(null)
+            return
+          }
+        }
+        // 会员重复购买确认
+        if ((productType === 'monthly' || productType === 'yearly') && membership?.isActive) {
+          const confirmResult = await Taro.showModal({
+            title: '重复购买确认',
+            content: '您已是会员，确定要再次购买吗？新会员时长将在当前会员到期后累加。',
+            confirmText: '继续购买',
+            cancelText: '取消',
+          })
+          if (!confirmResult.confirm) {
+            setLoading(false)
+            setSelectedProduct(null)
+            return
+          }
+        }
+      }
+
+      // 显示加载中
+      Taro.showLoading({ title: '创建订单中...', mask: true })
+
       // 调用后端创建订单
       const res = await Network.containerRequest({
         url: '/api/payment/create-order',
         method: 'POST',
         data: { productType, contentRef },
       })
+
+      safeHideToast()
 
       console.log('[PaidUnlockArea] Create order response:', res)
 
@@ -139,11 +191,11 @@ export default function PaidUnlockArea({ contentRef, onPaid }: PaidUnlockAreaPro
       })
 
       // 支付成功，轮询后端确认订单状态
-      Taro.showToast({ title: '支付处理中...', icon: 'loading', duration: 0 })
+      Taro.showLoading({ title: '确认支付结果...', mask: true })
       
       const confirmed = await pollOrderStatus(outTradeNo, 10, 2000)
       
-      Taro.hideToast()
+      safeHideToast()
       
       if (confirmed) {
         Taro.showToast({ title: '支付成功', icon: 'success' })
@@ -160,8 +212,8 @@ export default function PaidUnlockArea({ contentRef, onPaid }: PaidUnlockAreaPro
         Taro.showToast({ title: '支付确认中，请稍后查看', icon: 'none', duration: 3000 })
       }
     } catch (error: any) {
+      safeHideToast()
       console.error('[PaidUnlockArea] Payment error:', error)
-      Taro.hideToast()
       
       if (error.errMsg?.includes('cancel')) {
         Taro.showToast({ title: '已取消支付', icon: 'none' })
