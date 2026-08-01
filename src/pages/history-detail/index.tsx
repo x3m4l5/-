@@ -3,6 +3,7 @@ import { View, Text, ScrollView } from '@tarojs/components'
 import Taro, { useRouter } from '@tarojs/taro'
 import { Card, CardContent } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
 import { ArrowLeft } from 'lucide-react-taro'
 import {
   getShiShen,
@@ -13,7 +14,8 @@ import {
 } from '@/utils/numerology'
 import { eduKnowledge } from '@/utils/edu-knowledge'
 import DigitalDisk from '@/components/DigitalDisk'
-import { getRecordById, type HistoryRecord } from '@/utils/history'
+import { getRecordById, updateRecordById, type HistoryRecord } from '@/utils/history'
+import { Network } from '@/network'
 
 export default function HistoryDetailPage() {
   const router = useRouter()
@@ -41,6 +43,89 @@ export default function HistoryDetailPage() {
   const codeRefs = useRef<(any)[]>([])
   const statusBarHeight = Taro.getSystemInfoSync().statusBarHeight || 0
   const navBarHeight = 44
+
+  // 消耗解锁状态
+  const [unlocked, setUnlocked] = useState(() => {
+    // 如果记录已有完整解读且已付费，则直接解锁
+    return record?.isPaid && record?.result?.fullText ? true : false
+  })
+  const [quota, setQuota] = useState(0)
+  const [consuming, setConsuming] = useState(false)
+  const [fullText, setFullText] = useState(() => record?.result?.fullText || '')
+
+  // 查询权益状态
+  useState(() => {
+    Network.containerRequest({
+      url: '/api/payment/benefits/status',
+      method: 'GET',
+    }).then((res: any) => {
+      const resData = res.data
+      if (resData?.code === 200) {
+        setQuota(resData.data?.singleQuota || 0)
+      }
+    }).catch(() => {})
+  })
+
+  // 消耗解锁
+  const handleConsume = useCallback(async () => {
+    if (!record) return
+
+    // 会员态直接解锁
+    if (record.isPaid) {
+      setUnlocked(true)
+      return
+    }
+
+    // 从 input_data 中解析生日（格式：2024年1月15日）
+    let birthday: string | null = null
+    if (record.input_data) {
+      const match = record.input_data.match(/(\d{4})年(\d{1,2})月(\d{1,2})日/)
+      if (match) {
+        const [, y, m, d] = match
+        birthday = `${y}-${m.padStart(2, '0')}-${d.padStart(2, '0')}`
+      }
+    }
+
+    if (!birthday) {
+      Taro.showToast({ title: '无法获取生日信息', icon: 'none' })
+      return
+    }
+
+    setConsuming(true)
+    Taro.showLoading({ title: '解锁中...' })
+
+    try {
+      const res = await Network.containerRequest({
+        url: '/api/interpretation/consume',
+        method: 'POST',
+        data: { birthday },
+      })
+      const resData = res.data
+      console.log('[history-detail] consume response:', resData)
+
+      if (resData?.code === 200 && resData.data?.success) {
+        setUnlocked(true)
+        setQuota(resData.data.quota || 0)
+        if (resData.data.fullText) {
+          setFullText(resData.data.fullText)
+          // 合并进既有记录（UPDATE，不新增第二条）
+          updateRecordById(record.id, {
+            isPaid: true,
+            result: { ...record.result, fullText: resData.data.fullText },
+          })
+        }
+        Taro.showToast({ title: '解锁成功', icon: 'success' })
+      } else {
+        Taro.showToast({ title: resData?.data?.msg || '消耗失败', icon: 'none' })
+      }
+    } catch (error) {
+      console.error('[history-detail] consume error:', error)
+      Taro.showToast({ title: '解锁失败，请重试', icon: 'none' })
+    } finally {
+      setConsuming(false)
+      Taro.hideLoading()
+    }
+  }, [record])
 
   const goBack = useCallback(() => { Taro.navigateBack() }, [])
 
@@ -149,6 +234,38 @@ export default function HistoryDetailPage() {
             {featureType !== 'education' && renderBloodRelation(result, gender, featureType === 'birthday')}
             {featureType !== 'education' && renderShiShenAnalysis(result, gender)}
             {featureType !== 'education' && renderBloodChain(result, gender)}
+
+            {/* 用1次解读解锁完整方案按钮 - 仅 education 且未解锁且非内部模式 */}
+            {featureType === 'education' && !unlocked && !isInternal && (
+              <Card className="shadow-sm mb-4" style={{ borderRadius: '16px', boxShadow: '0 2px 12px rgba(0,0,0,0.06)' }}>
+                <CardContent className="p-5">
+                  <Text className="block text-base font-bold text-[#1A1A1A] mb-2">完整方案解读</Text>
+                  <Text className="block text-sm text-[#666] mb-4">
+                    解锁完整的专属成长方案，包含五大核心维度的深度解读与落地建议。
+                  </Text>
+                  <Button
+                    className="w-full"
+                    style={{ backgroundColor: '#8B7355', color: '#fff' }}
+                    disabled={consuming}
+                    onClick={handleConsume}
+                  >
+                    <Text className="text-sm font-medium">
+                      {consuming ? '解锁中...' : `用1次解读解锁完整方案（剩余${quota}次）`}
+                    </Text>
+                  </Button>
+                </CardContent>
+              </Card>
+            )}
+
+            {/* 解锁后展示完整方案 */}
+            {unlocked && fullText && (
+              <Card className="shadow-sm mb-4" style={{ borderRadius: '16px', boxShadow: '0 2px 12px rgba(0,0,0,0.06)' }}>
+                <CardContent className="p-5">
+                  <Text className="block text-lg font-bold text-[#8B7355] mb-3">完整方案解读</Text>
+                  <Text className="block text-sm text-[#333] leading-relaxed whitespace-pre-wrap">{fullText}</Text>
+                </CardContent>
+              </Card>
+            )}
 
             {/* 免责声明 */}
             {renderDisclaimer()}

@@ -130,3 +130,16 @@ export function getRecordById(id: string): HistoryRecord | null {
   const records = getAllRecords()
   return records.find((r) => r.id === id) || null
 }
+
+export function updateRecordById(id: string, updates: Partial<HistoryRecord>): boolean {
+  try {
+    const records = getAllRecords()
+    const index = records.findIndex((r) => r.id === id)
+    if (index === -1) return false
+    records[index] = { ...records[index], ...updates }
+    Taro.setStorageSync(HISTORY_KEY, JSON.stringify(records))
+    return true
+  } catch (_e) {
+    return false
+  }
+}
