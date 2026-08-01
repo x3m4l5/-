@@ -65,6 +65,22 @@ const PRODUCTS = [
 export default function PaymentPage() {
   const [loading, setLoading] = useState(false)
   const [selectedProduct, setSelectedProduct] = useState<string | null>(null)
+  const [quota, setQuota] = useState(0)
+  const [isMember, setIsMember] = useState(false)
+
+  // 页面加载时查询权益状态
+  useState(() => {
+    Network.containerRequest({
+      url: '/api/payment/benefits/status',
+      method: 'GET',
+    }).then(res => {
+      const resData = res.data as any
+      if (resData.code === 200 && resData.data) {
+        setQuota(resData.data.singleQuota || 0)
+        setIsMember(resData.data.membership?.isActive || false)
+      }
+    }).catch(() => {})
+  })
 
   // 发起支付
   const handlePay = async (productType: string) => {
@@ -186,6 +202,17 @@ export default function PaymentPage() {
       <View className='header'>
         <Text className='title'>开通会员</Text>
         <Text className='subtitle'>解锁完整解读功能</Text>
+      </View>
+
+      {/* 当前权益状态 */}
+      <View className='quota-status'>
+        {isMember ? (
+          <Text className='quota-text'>当前状态：会员（不限次解读）</Text>
+        ) : quota > 0 ? (
+          <Text className='quota-text'>当前剩余解读次数：{quota} 次</Text>
+        ) : (
+          <Text className='quota-text'>当前剩余解读次数：0 次</Text>
+        )}
       </View>
 
       {/* 商品列表 */}

@@ -8,8 +8,8 @@ import { getPaidKnowledge, formatKnowledgeForDisplay } from '@/utils/paid-knowle
 // 商品配置（文案严格按规格第4章）
 const PRODUCTS = [
   { type: 'single', price: 38, text: '支付 ¥38 解锁本次详细解读' },
-  { type: 'monthly', price: 98, text: '开通包月 ¥98（30天全码无限）' },
-  { type: 'yearly', price: 398, text: '开通包年 ¥398（365天全码无限+会员云存储）' },
+  { type: 'monthly', price: 98, text: '开通包月 ¥98（30天不限次解读）' },
+  { type: 'yearly', price: 398, text: '开通包年 ¥398（365天不限次解读+会员云存储）' },
 ]
 
 interface PaidUnlockAreaProps {
@@ -17,9 +17,47 @@ interface PaidUnlockAreaProps {
   contentRef: string
   // 支付成功回调
   onPaid?: () => void
+  // 是否为内部模式（内部模式可看性格特点/天赋优势/学习培养）
+  isInternal?: boolean
 }
 
-export default function PaidUnlockArea({ contentRef, onPaid }: PaidUnlockAreaProps) {
+// 解析付费知识库内容，按模块拆分
+const parsePaidContent = (content: string): {
+  personality?: string
+  talents?: string
+  learning?: string
+  career?: string
+  growth?: string
+  monthlyPlan?: string
+} => {
+  const sections: any = {}
+  
+  // 按模块标题拆分
+  const moduleRegex = /【([^】]+)】\s*([\s\S]*?)(?=【|$)/g
+  let match
+  while ((match = moduleRegex.exec(content)) !== null) {
+    const title = match[1].trim()
+    const body = match[2].trim()
+    
+    if (title.includes('性格') || title.includes('特质')) {
+      sections.personality = body
+    } else if (title.includes('天赋') || title.includes('优势')) {
+      sections.talents = body
+    } else if (title.includes('学习') || title.includes('培养')) {
+      sections.learning = body
+    } else if (title.includes('事业') || title.includes('发展')) {
+      sections.career = body
+    } else if (title.includes('成长') || title.includes('课题')) {
+      sections.growth = body
+    } else if (title.includes('月度') || title.includes('计划')) {
+      sections.monthlyPlan = body
+    }
+  }
+  
+  return sections
+}
+
+export default function PaidUnlockArea({ contentRef, onPaid, isInternal = false }: PaidUnlockAreaProps) {
   const [isPaid, setIsPaid] = useState(false)
   const [loading, setLoading] = useState(false)
   const [selectedProduct, setSelectedProduct] = useState<string | null>(null)
@@ -291,13 +329,59 @@ export default function PaidUnlockArea({ contentRef, onPaid }: PaidUnlockAreaPro
     }
   }
 
-  // 已付费状态：显示完整方案
+  // 已付费状态：显示完整方案（可见性分层）
   if (isPaid) {
+    // 解析付费知识库内容，实现可见性分层
+    const sections = parsePaidContent(paidContent)
+    
     return (
       <View className="mt-6">
         <View className="bg-white rounded-xl p-5 shadow-sm">
           <Text className="block text-lg font-bold text-[#1A1A1A] mb-4">完整成长方案</Text>
-          <Text className="block text-sm text-[#666666] leading-relaxed whitespace-pre-wrap">{paidContent}</Text>
+          
+          {/* 始终渲染的三块：事业发展/成长课题/月度计划 */}
+          {sections.career && (
+            <View className="mb-4">
+              <Text className="block text-sm font-bold text-[#1A1A1A] mb-2">事业发展方向</Text>
+              <Text className="block text-sm text-[#666666] leading-relaxed whitespace-pre-wrap">{sections.career}</Text>
+            </View>
+          )}
+          {sections.growth && (
+            <View className="mb-4">
+              <Text className="block text-sm font-bold text-[#1A1A1A] mb-2">成长课题</Text>
+              <Text className="block text-sm text-[#666666] leading-relaxed whitespace-pre-wrap">{sections.growth}</Text>
+            </View>
+          )}
+          {sections.monthlyPlan && (
+            <View className="mb-4">
+              <Text className="block text-sm font-bold text-[#1A1A1A] mb-2">月度落地计划</Text>
+              <Text className="block text-sm text-[#666666] leading-relaxed whitespace-pre-wrap">{sections.monthlyPlan}</Text>
+            </View>
+          )}
+          
+          {/* 需要 isInternal 守卫的三块：性格特点/天赋优势/学习培养 */}
+          {isInternal && (
+            <>
+              {sections.personality && (
+                <View className="mb-4">
+                  <Text className="block text-sm font-bold text-[#1A1A1A] mb-2">性格特点</Text>
+                  <Text className="block text-sm text-[#666666] leading-relaxed whitespace-pre-wrap">{sections.personality}</Text>
+                </View>
+              )}
+              {sections.talents && (
+                <View className="mb-4">
+                  <Text className="block text-sm font-bold text-[#1A1A1A] mb-2">天赋优势</Text>
+                  <Text className="block text-sm text-[#666666] leading-relaxed whitespace-pre-wrap">{sections.talents}</Text>
+                </View>
+              )}
+              {sections.learning && (
+                <View className="mb-4">
+                  <Text className="block text-sm font-bold text-[#1A1A1A] mb-2">学习培养方式</Text>
+                  <Text className="block text-sm text-[#666666] leading-relaxed whitespace-pre-wrap">{sections.learning}</Text>
+                </View>
+              )}
+            </>
+          )}
         </View>
       </View>
     )

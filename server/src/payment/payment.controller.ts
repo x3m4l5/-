@@ -19,14 +19,8 @@ export class PaymentController {
   ) {
     const { productType, contentRef } = body;
 
-    // 单码订单必须传 contentRef
-    if (productType === 'single' && !contentRef) {
-      return {
-        code: 400,
-        msg: 'contentRef is required for single product',
-        data: null,
-      };
-    }
+    // 额度钱包模式：single 类型不再强制要求 contentRef
+    // 用户购买的是"解读次数"，不预先绑定任何码
 
     // 验证商品类型
     if (!PRODUCT_PRICES[productType]) {

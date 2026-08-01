@@ -8,6 +8,8 @@ import { Badge } from '@/components/ui/badge'
 import { saveRecord } from '@/utils/history'
 import { saveHistory as saveHistoryToCloud } from '@/utils/cloud'
 import { isPrivacyAgreed, agreePrivacy } from '@/utils/privacy'
+import { Network } from '@/network'
+import { getOpenid } from '@/utils/cloud'
 import {
   calculateLifeCode,
   calculatePhoneNumber,
@@ -20,7 +22,6 @@ import {
 } from '@/utils/numerology'
 import { CHAR_STROKES } from '@/utils/char-strokes'
 import DigitalDisk from '@/components/DigitalDisk'
-import PaidUnlockArea from '@/components/PaidUnlockArea'
 import { eduKnowledge } from '@/utils/edu-knowledge'
 import { Clock, ArrowLeft, Share } from 'lucide-react-taro'
 
@@ -144,6 +145,12 @@ export default function Index() {
   const [inputType, setInputType] = useState<InputType>('birthday')
   const [showResult, setShowResult] = useState(false)
 
+  // 权益状态
+  const [quota, setQuota] = useState(0)
+  const [isMember, setIsMember] = useState(false)
+  const [isInternal] = useState(false) // 内部模式（通过关于页隐藏入口触发）
+  const [eduUnlocked, setEduUnlocked] = useState(false) // 教育方案是否已解锁
+
   // 宫格导航
   const [gridMode, setGridMode] = useState<GridMode>('grid')
 
@@ -179,6 +186,66 @@ export default function Index() {
   const [introNoForever, setIntroNoForever] = useState(false)
   const [eduIntroNoToday, setEduIntroNoToday] = useState(false)
   const [eduIntroNoForever, setEduIntroNoForever] = useState(false)
+
+  // 查询权益状态
+  useEffect(() => {
+    const openid = getOpenid()
+    if (!openid) return
+    
+    Network.containerRequest({
+      url: '/api/payment/benefits/status',
+      method: 'GET',
+    }).then(res => {
+      const resData = res.data as any
+      if (resData.code === 200 && resData.data) {
+        setQuota(resData.data.singleQuota || 0)
+        setIsMember(resData.data.membership?.isActive || false)
+      }
+    }).catch(() => {})
+  }, [showResult])
+
+  // 消耗解锁（教育方案）
+  const handleConsumeEdu = async () => {
+    // 先检查权益
+    const res = await Network.containerRequest({
+      url: '/api/payment/benefits/status',
+      method: 'GET',
+    })
+    const resData = res.data as any
+    if (resData.code === 200 && resData.data) {
+      const q = resData.data.singleQuota || 0
+      const m = resData.data.membership?.isActive || false
+      if (!m && q <= 0) {
+        Taro.showModal({
+          title: '余额不足',
+          content: '当前无解读次数，是否购买？',
+          confirmText: '去购买',
+          success: (r) => {
+            if (r.confirm) {
+              Taro.navigateTo({ url: '/pages/payment/index' })
+            }
+          },
+        })
+        return false
+      }
+    }
+    
+    // 消耗
+    const consumeRes = await Network.containerRequest({
+      url: '/api/interpretation/consume',
+      method: 'POST',
+      data: { type: 'education' },
+    })
+    const consumeData = consumeRes.data as any
+    if (consumeData.code === 200 && consumeData.data?.success) {
+      setEduUnlocked(true)
+      setQuota(consumeData.data.quota || 0)
+      return true
+    } else {
+      Taro.showToast({ title: consumeData.msg || '消耗失败', icon: 'none' })
+      return false
+    }
+  }
 
   // 双击首页Tab返回首页
   const lastTabTapRef = useRef(0)
@@ -786,45 +853,174 @@ export default function Index() {
     const efgCode = `${E}${F}${G}`
     const eduInterpretation = eduKnowledge[efgCode] || null
 
+    // 判断是否可以查看（会员/有额度/已解锁/内部模式）
+    const canView = isMember || quota > 0 || eduUnlocked || isInternal
+
     return (
       <View style={{ backgroundColor: '#F8F6F0' }}>
         {renderNavBar('文影专属成长方案', true)}
         <ScrollView scrollY ref={scrollRef} onScroll={handleScroll} style={{ height: 'calc(100vh - 44px)' }}>
           <View className='px-5 py-5'>
-            {eduInterpretation && renderResultCard('成长方案解读', (
+            {/* 基础信息 */}
+            {renderResultCard('基础信息', (
               <View>
-                {eduInterpretation.personality && (
-                  <View className='mb-3'>
-                    <Text className='block text-sm font-bold text-[#1A1A1A] mb-1'>性格特质</Text>
-                    <Text className='block text-sm text-[#666666] leading-relaxed'>{eduInterpretation.personality}</Text>
-                  </View>
-                )}
-                {eduInterpretation.talents && (
-                  <View className='mb-3'>
-                    <Text className='block text-sm font-bold text-[#1A1A1A] mb-1'>天赋优势</Text>
-                    <Text className='block text-sm text-[#666666] leading-relaxed'>{eduInterpretation.talents}</Text>
-                  </View>
-                )}
-                {eduInterpretation.growth && (
-                  <View className='mb-3'>
-                    <Text className='block text-sm font-bold text-[#1A1A1A] mb-1'>成长短板</Text>
-                    <Text className='block text-sm text-[#666666] leading-relaxed'>{eduInterpretation.growth}</Text>
-                  </View>
-                )}
-                {eduInterpretation.education && (
-                  <View className='mb-3'>
-                    <Text className='block text-sm font-bold text-[#1A1A1A] mb-1'>科学教育建议</Text>
-                    <Text className='block text-sm text-[#666666] leading-relaxed'>{eduInterpretation.education}</Text>
-                  </View>
-                )}
-                {eduInterpretation.career && (
-                  <View className='mb-3'>
-                    <Text className='block text-sm font-bold text-[#1A1A1A] mb-1'>优势培养方向</Text>
-                    <Text className='block text-sm text-[#666666] leading-relaxed'>{eduInterpretation.career}</Text>
-                  </View>
-                )}
+                <Text className='block text-sm text-[#666666]'>
+                  生日组合：{result.yearDisplay || `${eduYear}年${eduMonth}月${eduDay}日`}
+                </Text>
+                <Text className='block text-sm text-[#666666]'>
+                  性别：{eduGender}
+                </Text>
               </View>
             ))}
+
+            {/* 免费预览部分：数理盘 + 联合码 + 基础数字位 */}
+            {/* 数理盘 */}
+            <DigitalDisk
+              a={result.A} b={result.B} c={result.C} d={result.D}
+              inputLabels={{ a: '日期', b: '月份', c: '世纪', d: '年代' }}
+              onCodeClick={(code) => {
+                const idx = result.codes.indexOf(code)
+                if (idx >= 0 && codeRefs.current[idx]) {
+                  codeRefs.current[idx]?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+                }
+              }}
+            />
+
+            {/* 12组联合码 */}
+            {renderResultCard('12组联合码', (
+              <View>
+                {result.codes.map((code: string, idx: number) => {
+                  const isSpecial = isSpecialUnionCode(code)
+                  const kbLabel = isSpecial ? '19组' : '81组'
+                  const interpretation = getUnionCodeInterpretation(code, '0')
+                  const digit3 = parseInt(code[2])
+                  const dayMaster = result.G
+                  const shiShen = getShiShen(dayMaster, digit3)
+                  const bloodLabel = getBloodLabel(shiShen, eduGender)
+                  return (
+                    <View key={idx} ref={(el) => { codeRefs.current[idx] = el }} className='mb-4 pb-4 border-b last:border-b-0 last:mb-0 last:pb-0' style={{ borderColor: '#F5F5F5' }}>
+                      <View className='flex items-center gap-2 mb-2 flex-wrap'>
+                        <Text className='block text-base font-bold text-[#8B7355]'>{code}</Text>
+                        <Badge className='text-xs' style={{ backgroundColor: '#F5F5F5', color: '#999999' }}>
+                          <Text className='text-xs' style={{ color: '#999999' }}>{kbLabel}</Text>
+                        </Badge>
+                        <Badge className='text-xs' style={{ backgroundColor: '#F0EBF5', color: '#9B7ED8' }}>
+                          <Text className='text-xs' style={{ color: '#9B7ED8' }}>{shiShen}</Text>
+                        </Badge>
+                        {bloodLabel && (
+                          <Badge className='text-xs' style={{ backgroundColor: '#E8F5EE', color: '#6BC78F' }}>
+                            <Text className='text-xs' style={{ color: '#6BC78F' }}>→ {bloodLabel}</Text>
+                          </Badge>
+                        )}
+                      </View>
+                      <Text className='block text-sm text-[#666666] leading-relaxed'>{interpretation}</Text>
+                    </View>
+                  )
+                })}
+              </View>
+            ))}
+
+            {/* 基础数字位血亲定位 */}
+            {renderResultCard('基础数字位血亲定位', (
+              <View>
+                {(() => {
+                  const baseCodeList = result.baseCodes || getBaseCodes(result)
+                  const posLabels = ['A', 'B', 'C', 'D']
+                  const digits = [result.A, result.B, result.C, result.D]
+                  return posLabels.map((pos, idx) => {
+                    const digit = digits[idx]
+                    const code = baseCodeList[idx]
+                    const isSpecial = isSpecialUnionCode(code)
+                    const kbLabel = isSpecial ? '19组' : '81组'
+                    const interpretation = getUnionCodeInterpretation(code, pos)
+                    const dayMaster = result.G
+                    const shiShen = getShiShen(dayMaster, digit)
+                    const bloodLabel = getBloodLabel(shiShen, eduGender)
+                    return (
+                      <View key={pos} className='mb-4 pb-4 border-b last:border-b-0 last:mb-0 last:pb-0' style={{ borderColor: '#F5F5F5' }}>
+                        <View className='flex items-center gap-2 mb-2 flex-wrap'>
+                          <Text className='block text-base font-bold text-[#8B7355]'>{pos}位: {code}</Text>
+                          <Badge className='text-xs' style={{ backgroundColor: '#F5F5F5', color: '#999999' }}>
+                            <Text className='text-xs' style={{ color: '#999999' }}>{kbLabel}</Text>
+                          </Badge>
+                          <Badge className='text-xs' style={{ backgroundColor: '#F0EBF5', color: '#9B7ED8' }}>
+                            <Text className='text-xs' style={{ color: '#9B7ED8' }}>{shiShen}</Text>
+                          </Badge>
+                          {bloodLabel && (
+                            <Badge className='text-xs' style={{ backgroundColor: '#E8F5EE', color: '#6BC78F' }}>
+                              <Text className='text-xs' style={{ color: '#6BC78F' }}>→ {bloodLabel}</Text>
+                            </Badge>
+                          )}
+                        </View>
+                        <Text className='block text-sm text-[#666666] leading-relaxed'>{interpretation}</Text>
+                      </View>
+                    )
+                  })
+                })()}
+              </View>
+            ))}
+
+            {/* 教育方案专属内容 - 需要解锁 */}
+            {canView ? (
+              <>
+                {eduInterpretation && renderResultCard('成长方案解读', (
+                  <View>
+                    {eduInterpretation.personality && (
+                      <View className='mb-3'>
+                        <Text className='block text-sm font-bold text-[#1A1A1A] mb-1'>性格特质</Text>
+                        <Text className='block text-sm text-[#666666] leading-relaxed'>{eduInterpretation.personality}</Text>
+                      </View>
+                    )}
+                    {eduInterpretation.talents && (
+                      <View className='mb-3'>
+                        <Text className='block text-sm font-bold text-[#1A1A1A] mb-1'>天赋优势</Text>
+                        <Text className='block text-sm text-[#666666] leading-relaxed'>{eduInterpretation.talents}</Text>
+                      </View>
+                    )}
+                    {eduInterpretation.growth && (
+                      <View className='mb-3'>
+                        <Text className='block text-sm font-bold text-[#1A1A1A] mb-1'>成长短板</Text>
+                        <Text className='block text-sm text-[#666666] leading-relaxed'>{eduInterpretation.growth}</Text>
+                      </View>
+                    )}
+                    {eduInterpretation.education && (
+                      <View className='mb-3'>
+                        <Text className='block text-sm font-bold text-[#1A1A1A] mb-1'>科学教育建议</Text>
+                        <Text className='block text-sm text-[#666666] leading-relaxed'>{eduInterpretation.education}</Text>
+                      </View>
+                    )}
+                    {eduInterpretation.career && (
+                      <View className='mb-3'>
+                        <Text className='block text-sm font-bold text-[#1A1A1A] mb-1'>优势培养方向</Text>
+                        <Text className='block text-sm text-[#666666] leading-relaxed'>{eduInterpretation.career}</Text>
+                      </View>
+                    )}
+                  </View>
+                ))}
+              </>
+            ) : (
+              /* 解锁按钮 */
+              <View className='mt-6'>
+                <Card className='shadow-sm' style={{ borderRadius: '16px', backgroundColor: '#FFF8E7' }}>
+                  <CardContent className='p-5 text-center'>
+                    <Text className='block text-lg font-bold text-[#8B7355] mb-2'>解锁完整成长方案</Text>
+                    <Text className='block text-sm text-[#666666] mb-4'>
+                      消耗1次解读次数，查看专属教育方案
+                    </Text>
+                    <Button 
+                      className='w-full'
+                      style={{ backgroundColor: '#8B7355', color: '#FFFFFF' }}
+                      onClick={handleConsumeEdu}
+                    >
+                      用1次解读解锁完整方案（¥38）
+                    </Button>
+                    <Text className='block text-xs text-[#999999] mt-2'>
+                      当前剩余：{quota} 次
+                    </Text>
+                  </CardContent>
+                </Card>
+              </View>
+            )}
 
             {showScrollTop && (
               <View
@@ -835,15 +1031,6 @@ export default function Index() {
                 <Text className='block text-white font-bold text-lg'>↑</Text>
               </View>
             )}
-
-            {/* 付费解锁区域 */}
-            <PaidUnlockArea
-              contentRef={efgCode}
-              onPaid={() => {
-                // 支付成功后刷新页面
-                Taro.showToast({ title: '支付成功', icon: 'success' })
-              }}
-            />
           </View>
         </ScrollView>
       </View>

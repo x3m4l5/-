@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { View, Text } from '@tarojs/components'
 import Taro from '@tarojs/taro'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
@@ -14,16 +14,22 @@ import {
   LogOut,
 } from 'lucide-react-taro'
 import { getOpenid, logout } from '@/utils/cloud'
+import { Network } from '@/network'
 
 interface MenuItem {
   icon: React.ReactNode
   label: string
   onClick: () => void
+  extra?: string
 }
 
 export default function ProfilePage() {
   const [isLoggedIn, setIsLoggedIn] = useState(false)
   const [openId, setOpenId] = useState('')
+  const [quota, setQuota] = useState(0)
+  const [isMember, setIsMember] = useState(false)
+  const aboutClickCount = useRef(0)
+  const aboutClickTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   useEffect(() => {
     // 检查登录状态
@@ -32,12 +38,66 @@ export default function ProfilePage() {
       if (cachedOpenId) {
         setIsLoggedIn(true)
         setOpenId(cachedOpenId)
+        
+        // 查询权益状态
+        Network.containerRequest({
+          url: '/api/payment/benefits/status',
+          method: 'GET',
+        }).then(res => {
+          const resData = res.data as any
+          if (resData.code === 200 && resData.data) {
+            setQuota(resData.data.singleQuota || 0)
+            setIsMember(resData.data.membership?.isActive || false)
+          }
+        }).catch(() => {})
       }
     }
     checkLoginStatus()
   }, [])
 
+  // 内部密码验证（简化版：使用 prompt 替代）
+  const handleInternalVerify = async () => {
+    // 微信小程序不支持 showModal 的 editable 属性
+    // 这里使用一个简单的输入框方式
+    Taro.showModal({
+      title: '内部验证',
+      content: '请在下方输入框中输入内部密码',
+      showCancel: true,
+      confirmText: '输入',
+      cancelText: '取消',
+    }).then(result => {
+      if (result.confirm) {
+        // 使用 Taro.showModal 的 content 作为输入提示
+        // 实际实现需要创建一个专门的输入页面
+        Taro.navigateTo({ url: '/pages/internal/index' })
+      }
+    })
+  }
+
+  // 关于按钮连点7下触发内部密码
+  const handleAboutClick = () => {
+    aboutClickCount.current += 1
+    if (aboutClickTimer.current) {
+      clearTimeout(aboutClickTimer.current)
+    }
+    aboutClickTimer.current = setTimeout(() => {
+      aboutClickCount.current = 0
+    }, 2000)
+    
+    if (aboutClickCount.current >= 7) {
+      aboutClickCount.current = 0
+      handleInternalVerify()
+    }
+  }
+
   const menuItems: MenuItem[] = [
+    // 权益状态（仅登录时显示）
+    ...(isLoggedIn ? [{
+      icon: <CreditCard size={20} color="#8B7355" />,
+      label: isMember ? '会员状态' : '剩余解读次数',
+      onClick: () => {},
+      extra: isMember ? '不限次解读' : `${quota} 次`,
+    }] : []),
     {
       icon: <CreditCard size={20} color="#8B7355" />,
       label: '付费记录',
@@ -60,14 +120,7 @@ export default function ProfilePage() {
     {
       icon: <Info size={20} color="#8B7355" />,
       label: '关于我们',
-      onClick: () => {
-        Taro.showModal({
-          title: '关于文影数理盘',
-          content: '文影数理盘 v1.0.0\n\n融合多元数理体系，帮助您读懂自己、读懂孩子，提供个性化的成长方案与教育指导。',
-          showCancel: false,
-          confirmText: '知道了',
-        })
-      },
+      onClick: handleAboutClick,
     },
     {
       icon: <ShieldCheck size={20} color="#8B7355" />,
@@ -171,7 +224,12 @@ export default function ProfilePage() {
                     {item.icon}
                     <Text className='block text-sm text-[#1A1A1A]'>{item.label}</Text>
                   </View>
-                  <ChevronRight size={16} color='#C4A882' />
+                  <View className='flex items-center gap-2'>
+                    {item.extra && (
+                      <Text className='block text-xs text-[#8B7355]'>{item.extra}</Text>
+                    )}
+                    <ChevronRight size={16} color='#C4A882' />
+                  </View>
                 </View>
                 {idx < menuItems.length - 1 && (
                   <View className='mx-5 h-px bg-[#F5F5F5]' />
@@ -184,7 +242,12 @@ export default function ProfilePage() {
 
       {/* 底部版本信息 */}
       <View className='flex items-center justify-center mt-8 pb-8'>
-        <Text className='block text-xs text-[#999999]'>文影数理盘 v1.0.0</Text>
+        <Text 
+          className='block text-xs text-[#999999]'
+          onClick={handleAboutClick}
+        >
+          文影数理盘 v1.0.0
+        </Text>
       </View>
     </View>
   )

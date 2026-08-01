@@ -18,6 +18,16 @@ CREATE TABLE IF NOT EXISTS user_benefits (
   UNIQUE KEY uk_openid (openid)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+-- 配置表（内部密码等）
+CREATE TABLE IF NOT EXISTS config (
+  k VARCHAR(64) PRIMARY KEY,
+  v TEXT NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- 初始化内部密码（首次执行时写入）
+INSERT INTO config (k, v) VALUES ('internal_pwd', 'wenying2026')
+ON DUPLICATE KEY UPDATE v = v;
+
 -- 订单表
 CREATE TABLE IF NOT EXISTS orders (
   id              BIGINT PRIMARY KEY AUTO_INCREMENT,

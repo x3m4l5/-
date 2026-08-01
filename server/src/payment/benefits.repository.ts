@@ -61,13 +61,14 @@ export async function saveUserBenefits(benefits: UserBenefits): Promise<void> {
 
 /**
  * 查询用户会员状态（用于回看判定）
- * 返回 membershipType + expireAt + isActive + singleRemain
+ * 返回 membershipType + expireAt + isActive + singleQuota（额度钱包模式）
  */
 export async function getMembershipStatus(openid: string): Promise<{
   membershipType: string | null;
   expireAt: number | null;
   isActive: boolean;
-  singleRemain: number;
+  singleQuota: number;
+  singleRemain: number; // 兼容旧字段名
 }> {
   const pool = getPool();
   const [rows] = await pool.execute(
@@ -82,18 +83,19 @@ export async function getMembershipStatus(openid: string): Promise<{
     const now = Date.now();
     // 优先判包年，再判包月（与 grantUserBenefits 的写入逻辑一致）
     if (row.yearly_expire_at > now) {
-      return { membershipType: 'yearly', expireAt: row.yearly_expire_at, isActive: true, singleRemain: row.single_count || 0 };
+      return { membershipType: 'yearly', expireAt: row.yearly_expire_at, isActive: true, singleQuota: row.single_count || 0, singleRemain: row.single_count || 0 };
     }
     if (row.monthly_expire_at > now) {
-      return { membershipType: 'monthly', expireAt: row.monthly_expire_at, isActive: true, singleRemain: row.single_count || 0 };
+      return { membershipType: 'monthly', expireAt: row.monthly_expire_at, isActive: true, singleQuota: row.single_count || 0, singleRemain: row.single_count || 0 };
     }
-    return { membershipType: null, expireAt: null, isActive: false, singleRemain: row.single_count || 0 };
+    return { membershipType: null, expireAt: null, isActive: false, singleQuota: row.single_count || 0, singleRemain: row.single_count || 0 };
   }
   
   return {
     membershipType: null,
     expireAt: null,
     isActive: false,
+    singleQuota: 0,
     singleRemain: 0,
   };
 }
