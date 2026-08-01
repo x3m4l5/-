@@ -28,7 +28,7 @@ type GridMode = 'grid' | 'birthday' | 'phone' | 'name' | 'education'
 type InputType = 'birthday' | 'phone' | 'name' | 'education'
 
 const GRID_ITEMS = [
-  { mode: 'birthday' as GridMode, emoji: '📅', label: '生日数理盘', desc: '输入阳历生日\n解读性格底色', color: '#FF8C6B' },
+  { mode: 'birthday' as GridMode, emoji: '📅', label: '数理盘', desc: '输入阳历生日\n解读性格底色', color: '#FF8C6B' },
   { mode: 'phone' as GridMode, emoji: '📱', label: '手机号后四位', desc: '手机号里的\n隐藏特质', color: '#5B9BD5' },
   { mode: 'name' as GridMode, emoji: '✏️', label: '姓名解读', desc: '姓名背后的\n隐藏信息', color: '#9B7ED8' },
   { mode: 'education' as GridMode, emoji: '📚', label: '文影专属成长方案', desc: '因材施教\n发现孩子天赋', color: '#6BC78F' },
@@ -515,10 +515,12 @@ export default function Index() {
                   <Text className='block text-sm font-bold text-[#1A1A1A] text-center'>
                     {item.label}
                   </Text>
-                  {/* 副标题 */}
-                  <Text className='block text-center text-[#999999]' style={{ fontSize: '10px', lineHeight: '14px', marginTop: '2px' }}>
-                    {item.desc}
-                  </Text>
+                  {/* 副标题 - 仅文影专属成长方案显示 */}
+                  {item.mode === 'education' && item.desc && (
+                    <Text className='block text-center text-[#999999]' style={{ fontSize: '10px', lineHeight: '14px', marginTop: '2px' }}>
+                      {item.desc}
+                    </Text>
+                  )}
                 </View>
               ))}
             </View>
