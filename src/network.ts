@@ -8,44 +8,14 @@ import Taro from '@tarojs/taro'
  * IMPORTANT: 项目已经全局注入 PROJECT_DOMAIN
  * IMPORTANT: 除非你需要添加全局参数，如给所有请求加上 header，否则不能修改此文件
  */
-
-const createUrl = (url: string): string => {
-    if (url.startsWith('http://') || url.startsWith('https://')) {
-        return url
-    }
-    return `${PROJECT_DOMAIN}${url}`
-}
-
-// ============ 云托管容器调用（payment 专用，免备案/免白名单/无中间页）============
-// 后端云托管服务 express-0t0n 所在环境，与前端 cloud.ts 的 CLOUD_ENV(cloud1-...) 不是同一环境，
-// 需走「跨环境调用」形态（new wx.cloud.Cloud + resourceAppid/resourceEnv）。
-const CLOUD_RUN_ENV = 'prod-d7gbzeqxm077320af'
-const CLOUD_RUN_SERVICE = 'express-0t0n'
-// 资源方 AppID：prod-d7 环境所属的小程序 AppID（同主体一般为 wx59ff44101d3bfb0e；若不同请改此处）
-const CLOUD_RUN_APPID = 'wx59ff44101d3bfb0e'
-
-let _containerCloud: any = null
-let _containerCloudInit: Promise<any> | null = null
-
-function getContainerCloud(): Promise<any> {
-    const wx = (globalThis as any).wx
-    if (!wx?.cloud) return Promise.reject(new Error('[Network] wx.cloud 不可用'))
-    if (_containerCloud) return Promise.resolve(_containerCloud)
-    if (!_containerCloudInit) {
-        _containerCloudInit = (async () => {
-            const c = new wx.cloud.Cloud({
-                resourceAppid: CLOUD_RUN_APPID,
-                resourceEnv: CLOUD_RUN_ENV,
-            })
-            await c.init()
-            _containerCloud = c
-            return c
-        })()
-    }
-    return _containerCloudInit
-}
-
 export namespace Network {
+    const createUrl = (url: string): string => {
+        if (url.startsWith('http://') || url.startsWith('https://')) {
+            return url
+        }
+        return `${PROJECT_DOMAIN}${url}`
+    }
+
     export const request: typeof Taro.request = option => {
         return Taro.request({
             ...option,
@@ -67,11 +37,39 @@ export namespace Network {
         })
     }
 
+    // ============ 云托管容器调用（payment 专用，免备案/免白名单/无中间页）============
+    // 后端云托管服务 express-0t0n 所在环境，与前端 cloud.ts 的 CLOUD_ENV(cloud1-...) 不是同一环境，
+    // 需走「跨环境调用」形态（new wx.cloud.Cloud + resourceAppid/resourceEnv）。
+    const CLOUD_RUN_ENV = 'prod-d7gbzeqxm077320af'
+    const CLOUD_RUN_SERVICE = 'express-0t0n'
+    // 资源方 AppID：prod-d7 环境所属的小程序 AppID（同主体一般为 wx59ff44101d3bfb0e；若不同请改此处）
+    const CLOUD_RUN_APPID = 'wx59ff44101d3bfb0e'
+
+    let _containerCloud: any = null
+    let _containerCloudInit: Promise<any> | null = null
+
+    const getContainerCloud = (): Promise<any> => {
+        const wx = (globalThis as any).wx
+        if (!wx?.cloud) return Promise.reject(new Error('[Network] wx.cloud 不可用'))
+        if (_containerCloud) return Promise.resolve(_containerCloud)
+        if (!_containerCloudInit) {
+            _containerCloudInit = (async () => {
+                const c = new wx.cloud.Cloud({
+                    resourceAppid: CLOUD_RUN_APPID,
+                    resourceEnv: CLOUD_RUN_ENV,
+                })
+                await c.init()
+                _containerCloud = c
+                return c
+            })()
+        }
+        return _containerCloudInit
+    }
+
     /**
      * 调用云托管后端（支付/退款等 /api/payment/*），走 wx.cloud.callContainer 云调用通道。
      * 优势：免 ICP 备案、免小程序服务器域名白名单、无「测试域名」中间页；
      *       且云托管会自动注入 X-WX-OPENID（与后端 create-order 取 openid 的逻辑一致）。
-     * 前提：需在 CloudBase 控制台给 CLOUD_RUN_ENV 环境开启「云开发环境共享」（同主体授权当前小程序）。
      * option.url 为相对路径，例如 '/api/payment/create-order'。
      */
     export const containerRequest = async (option: any): Promise<any> => {
