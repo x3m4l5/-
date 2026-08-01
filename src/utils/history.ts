@@ -35,7 +35,7 @@ export function getFeatureLabel(type: FeatureType): string {
     birthday: '生日解读',
     phone: '手机号后四位',
     name: '姓名解读',
-    education: '文影生辰专属成长方案',
+    education: '文影专属成长方案',
   }
   return map[type] || type
 }

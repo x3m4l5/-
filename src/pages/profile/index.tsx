@@ -63,7 +63,7 @@ export default function ProfilePage() {
       onClick: () => {
         Taro.showModal({
           title: '关于文影数理盘',
-          content: '文影数理盘 v1.0.0\n\n融汇东方易经卦象与现代数理，为您提供专业的生辰解读与成长方案。',
+          content: '文影数理盘 v1.0.0\n\n融合多元数理体系，帮助您读懂自己、读懂孩子，提供个性化的成长方案与教育指导。',
           showCancel: false,
           confirmText: '知道了',
         })

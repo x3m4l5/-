@@ -628,7 +628,7 @@ export default function Index() {
 
   // 生日输入区
   function renderBirthdayInput() {
-    return renderInputPage('生日数理盘', (
+    return renderInputPage('数理盘', (
       <View>
         <Text className='block text-sm text-[#666666] mb-2'>出生年份</Text>
         {renderInputWrapper(
@@ -861,7 +861,7 @@ export default function Index() {
 
     const positionLabels = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11']
     const titleMap: Record<string, string> = {
-      birthday: '生日数理盘',
+      birthday: '数理盘',
       phone: '手机号后四位',
       name: '姓名解读',
     }
