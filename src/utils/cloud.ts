@@ -93,6 +93,14 @@ export function getOpenid(): string | null {
   return Taro.getStorageSync(OPENID_KEY) || null;
 }
 
+/**
+ * 退出登录：清除本地缓存的 openid
+ */
+export function logout(): void {
+  Taro.removeStorageSync(OPENID_KEY);
+  console.log('[Cloud] 已退出登录');
+}
+
 // ---- 历史记录 ----
 
 export type FeatureType = 'birthday' | 'phone' | 'name' | 'education';

@@ -11,8 +11,9 @@ import {
   ShieldCheck,
   FileText,
   Settings,
+  LogOut,
 } from 'lucide-react-taro'
-import { getOpenid } from '@/utils/cloud'
+import { getOpenid, logout } from '@/utils/cloud'
 
 interface MenuItem {
   icon: React.ReactNode
@@ -89,6 +90,27 @@ export default function ProfilePage() {
         Taro.navigateTo({ url: '/pages/settings/index' })
       },
     },
+    ...(isLoggedIn ? [{
+      icon: <LogOut size={20} color="#8B7355" />,
+      label: '退出登录',
+      onClick: () => {
+        Taro.showModal({
+          title: '退出登录',
+          content: '确定要退出登录吗？',
+          success: (res) => {
+            if (res.confirm) {
+              logout()
+              setIsLoggedIn(false)
+              setOpenId('')
+              Taro.showToast({
+                title: '已退出登录',
+                icon: 'success',
+              })
+            }
+          },
+        })
+      },
+    }] : []),
   ]
 
   return (
