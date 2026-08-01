@@ -21,7 +21,6 @@ import {
 import { CHAR_STROKES } from '@/utils/char-strokes'
 import DigitalDisk from '@/components/DigitalDisk'
 import PaidUnlockArea from '@/components/PaidUnlockArea'
-import { combinedCodesFull, unionCode81 } from '@/utils/numerology-data'
 import { eduKnowledge } from '@/utils/edu-knowledge'
 import { Clock, ArrowLeft, Share } from 'lucide-react-taro'
 
@@ -32,7 +31,7 @@ const GRID_ITEMS = [
   { mode: 'birthday' as GridMode, emoji: '📅', label: '生日数理盘', desc: '输入阳历生日\n解读性格底色', color: '#FF8C6B' },
   { mode: 'phone' as GridMode, emoji: '📱', label: '手机号后四位', desc: '手机号里的\n隐藏特质', color: '#5B9BD5' },
   { mode: 'name' as GridMode, emoji: '✏️', label: '姓名解读', desc: '姓名背后的\n隐藏信息', color: '#9B7ED8' },
-  { mode: 'education' as GridMode, emoji: '📚', label: '文影生辰专属成长方案', desc: '因材施教\n发现孩子天赋', color: '#6BC78F' },
+  { mode: 'education' as GridMode, emoji: '📚', label: '文影专属成长方案', desc: '因材施教\n发现孩子天赋', color: '#6BC78F' },
 ]
 
 export default function Index() {
@@ -716,7 +715,7 @@ export default function Index() {
 
   // 教育方案输入区
   function renderEducationInput() {
-    return renderInputPage('文影生辰专属成长方案', (
+    return renderInputPage('文影专属成长方案', (
       <View>
         <Text className='block text-sm text-[#666666] mb-2'>孩子出生年份</Text>
         {renderInputWrapper(
@@ -778,39 +777,18 @@ export default function Index() {
     )
   }
 
-  // 教育方案联合码点击
-  function handleEduCodeClick(code: string) {
-    if (!result) return
-    const codes = result.codes || []
-    const idx = codes.indexOf(code)
-    if (idx >= 0 && codeRefs.current[idx]) {
-      codeRefs.current[idx].scrollIntoView({ behavior: 'smooth', block: 'start' })
-    }
-  }
-
   // 教育方案结果
   function renderEducationResult() {
     if (!result) return null
-    const { A, B, C, D, E, F, G } = result
+    const { E, F, G } = result
     const efgCode = `${E}${F}${G}`
-    const basicInterpretation = combinedCodesFull[efgCode] || unionCode81[efgCode] || '暂无解读'
     const eduInterpretation = eduKnowledge[efgCode] || null
 
     return (
       <View style={{ backgroundColor: '#F8F6F0' }}>
-        {renderNavBar('文影生辰专属成长方案', true)}
+        {renderNavBar('文影专属成长方案', true)}
         <ScrollView scrollY ref={scrollRef} onScroll={handleScroll} style={{ height: 'calc(100vh - 44px)' }}>
           <View className='px-5 py-5'>
-            <DigitalDisk
-              a={A} b={B} c={C} d={D}
-              inputLabels={{ a: '日期', b: '月份', c: '世纪', d: '年代' }}
-              onCodeClick={handleEduCodeClick}
-            />
-
-            {renderResultCard(`主性格联合码 ${efgCode}`, (
-              <Text className='block text-sm text-[#666666] leading-relaxed'>{basicInterpretation}</Text>
-            ))}
-
             {eduInterpretation && renderResultCard('成长方案解读', (
               <View>
                 {eduInterpretation.personality && (
@@ -1260,7 +1238,7 @@ export default function Index() {
           >
             <View className='px-6 py-5'>
               <Text className='block text-lg font-bold text-[#1A1A1A] text-center mb-1'>
-                文影生辰专属成长方案
+                文影专属成长方案
               </Text>
               <Text className='block text-xs text-[#999999] text-center mb-4'>
                 因材施教，读懂孩子本身
