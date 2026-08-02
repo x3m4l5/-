@@ -1,6 +1,7 @@
 import { Controller, Post, Get, Body, Headers, HttpCode, HttpStatus, Logger, Query } from '@nestjs/common';
 import { PaymentService, ProductType, PRODUCT_PRICES } from './payment.service';
-import { getMembershipStatus, isContentRefRefunded } from './orders.repository';
+import { getOrder, isContentRefRefunded } from './orders.repository';
+import * as benefitsRepo from './benefits.repository';
 
 @Controller('payment')
 export class PaymentController {

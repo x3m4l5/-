@@ -466,14 +466,15 @@ export default function Index() {
 
   // 返回：结果页→输入页，输入页→主宫格
   const goBack = useCallback(() => {
-    console.log('[goBack] showResult:', showResult, 'gridMode:', gridMode, 'inputType:', inputType)
     if (showResult) {
       // 结果页→输入页
       setShowResult(false)
-      setResult(null)
     } else if (inputType) {
       // 输入页→主宫格
       setInputType(null as any)
+      setGridMode('grid')
+    } else if (gridMode !== 'grid') {
+      // 任何非主宫格状态→主宫格
       setGridMode('grid')
     }
   }, [showResult, gridMode, inputType])

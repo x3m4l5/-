@@ -99,6 +99,7 @@ export function saveRecord(params: {
     return record
   } catch (_e) {
     console.log('[History] saveRecord error:', _e)
+    Taro.showToast({ title: '保存历史失败', icon: 'none' })
     return null
   }
 }

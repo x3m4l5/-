@@ -3,7 +3,7 @@ import { PaymentService } from './payment.service';
 import { getConfig } from './config.repository';
 import * as benefitsRepo from './benefits.repository';
 import { getPaidKnowledgeByCode } from './knowledge.service';
-import { calculateLifeCode } from './numerology.service';
+import { calculateLifeCode } from '../numerology/numerology.service';
 
 @Controller()
 export class InterpretationController {
