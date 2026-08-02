@@ -936,6 +936,12 @@ export default function Index() {
                 <Text className='block text-sm text-[#666666]'>
                   性别：{eduGender}
                 </Text>
+                <Text className='block text-sm text-[#666666]'>
+                  主性格联合码(EFG)：{efgCode}
+                </Text>
+                <Text className='block text-sm text-[#666666]'>
+                  基础81组解读：{eduInterpretation ? '有' : '暂无'}
+                </Text>
               </View>
             ))}
 
@@ -1020,8 +1026,8 @@ export default function Index() {
               </View>
             )}
 
-            {/* 完整方案解读 - 会员或已解锁时显示 */}
-            {!isInternal && (eduUnlocked || isMember) && eduInterpretation && (
+            {/* 完整方案解读 - 会员或已解锁时显示（内部模式也应显示付费内容） */}
+            {(eduUnlocked || isMember) && eduInterpretation && (
               <View>
                 {eduInterpretation.monthlyPlan && eduInterpretation.monthlyPlan.length > 0 && renderResultCard('月度落地计划', (
                   <View>
