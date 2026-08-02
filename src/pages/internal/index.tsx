@@ -33,7 +33,7 @@ export default function InternalPage() {
 
       console.log('[Internal] verify response:', res.data)
 
-      if (res.data?.code === 200 && res.data?.data?.valid) {
+      if (res.data?.code === 200 && res.data?.data?.ok) {
         Taro.setStorageSync('isInternal', true)
         Taro.showToast({
           title: '已切换内部视图',

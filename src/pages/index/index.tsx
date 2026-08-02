@@ -917,8 +917,8 @@ export default function Index() {
               </View>
             ))}
 
-            {/* 付费解锁区域 - 完整方案解读 */}
-            {!isInternal && !eduUnlocked && !isMember && (
+            {/* 付费解锁区域 - 完整方案解读（仅非会员且未解锁时显示） */}
+            {!isInternal && !eduUnlocked && !isMember && quota <= 0 && (
               <View className='rounded-2xl p-6 mb-4' style={{ backgroundColor: '#FFF8E7', border: '1px solid #E8D5B5' }}>
                 <Text className='block text-center text-lg font-bold text-[#8B7355] mb-2'>解锁完整成长方案</Text>
                 <Text className='block text-center text-sm text-[#666666] mb-4'>
@@ -962,8 +962,8 @@ export default function Index() {
               </View>
             )}
 
-            {/* 完整方案解读 - 解锁后显示 */}
-            {!isInternal && eduUnlocked && eduInterpretation && (
+            {/* 完整方案解读 - 会员或已解锁时显示 */}
+            {!isInternal && (eduUnlocked || isMember) && eduInterpretation && (
               <View>
                 {eduInterpretation.monthlyPlan && eduInterpretation.monthlyPlan.length > 0 && renderResultCard('月度落地计划', (
                   <View>

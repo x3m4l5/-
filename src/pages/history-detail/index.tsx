@@ -1,4 +1,4 @@
-import { useState, useRef, useCallback } from 'react'
+import { useState, useRef, useCallback, useEffect } from 'react'
 import { View, Text, ScrollView } from '@tarojs/components'
 import Taro, { useRouter } from '@tarojs/taro'
 import { Card, CardContent } from '@/components/ui/card'
@@ -50,21 +50,27 @@ export default function HistoryDetailPage() {
     return record?.isPaid && record?.result?.fullText ? true : false
   })
   const [quota, setQuota] = useState(0)
+  const [isMember, setIsMember] = useState(false)
   const [consuming, setConsuming] = useState(false)
   const [fullText, setFullText] = useState(() => record?.result?.fullText || '')
 
   // 查询权益状态
-  useState(() => {
+  useEffect(() => {
     Network.containerRequest({
       url: '/api/payment/benefits/status',
       method: 'GET',
     }).then((res: any) => {
-      const resData = res.data
+      const resData = res?.data
       if (resData?.code === 200) {
         setQuota(resData.data?.singleQuota || 0)
+        setIsMember(resData.data?.isActive || false)
+        // 如果是会员，直接解锁付费内容
+        if (resData.data?.isActive) {
+          setUnlocked(true)
+        }
       }
     }).catch(() => {})
-  })
+  }, [])
 
   // 消耗解锁
   const handleConsume = useCallback(async () => {
@@ -235,8 +241,8 @@ export default function HistoryDetailPage() {
             {featureType !== 'education' && renderShiShenAnalysis(result, gender)}
             {featureType !== 'education' && renderBloodChain(result, gender)}
 
-            {/* 用1次解读解锁完整方案按钮 - 仅 education 且未解锁且非内部模式 */}
-            {featureType === 'education' && !unlocked && !isInternal && (
+            {/* 用1次解读解锁完整方案按钮 - 仅 education 且未解锁且非会员且非内部模式 */}
+            {featureType === 'education' && !unlocked && !isMember && !isInternal && quota <= 0 && (
               <Card className="shadow-sm mb-4" style={{ borderRadius: '16px', boxShadow: '0 2px 12px rgba(0,0,0,0.06)' }}>
                 <CardContent className="p-5">
                   <Text className="block text-base font-bold text-[#1A1A1A] mb-2">完整方案解读</Text>
