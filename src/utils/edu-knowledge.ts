@@ -7,6 +7,7 @@ export interface EduKnowledgeEntry {
   growth: string       // 成长短板
   education: string    // 科学教育建议
   career: string       // 优势培养方向
+  monthlyPlan?: string[]  // 月度落地计划（付费内容）
 }
 
 export const eduKnowledge: Record<string, EduKnowledgeEntry> = {

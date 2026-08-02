@@ -503,8 +503,7 @@ export default function Index() {
       <View
         className='flex items-center justify-center relative'
         style={{
-          height: `${navBarHeight}px`,
-          paddingTop: `${statusBarHeight}px`,
+          height: `${navBarHeight + statusBarHeight}px`,
           backgroundColor: '#F8F6F0',
         }}
       >
@@ -515,7 +514,12 @@ export default function Index() {
         >
           {showBack && <ArrowLeft size={20} color='#1A1A1A' />}
         </View>
-        <Text className='block text-lg font-bold text-[#1A1A1A]'>{title}</Text>
+        <View
+          className='absolute flex items-center justify-center'
+          style={{ top: `${statusBarHeight}px`, height: `${navBarHeight}px`, left: '44px', right: '44px' }}
+        >
+          <Text className='block text-lg font-bold text-[#1A1A1A] text-center truncate'>{title}</Text>
+        </View>
         <View
           className='absolute right-0 flex items-center justify-center active:opacity-60'
           style={{ top: `${statusBarHeight}px`, height: `${navBarHeight}px`, width: '44px' }}
@@ -852,9 +856,6 @@ export default function Index() {
     const efgCode = `${E}${F}${G}`
     const eduInterpretation = eduKnowledge[efgCode] || null
 
-    // 判断是否可以查看（会员/有额度/已解锁/内部模式）
-    const canView = isMember || quota > 0 || eduUnlocked || isInternal
-
     return (
       <View style={{ backgroundColor: '#F8F6F0' }}>
         {renderNavBar('文影专属成长方案', true)}
@@ -872,65 +873,101 @@ export default function Index() {
               </View>
             ))}
 
-            {/* 教育方案专属内容 - 需要解锁 */}
-            {canView ? (
-              <>
-                {eduInterpretation && renderResultCard('成长方案解读', (
+            {/* 教育方案专属内容 - 免费解读始终显示 */}
+            {eduInterpretation && renderResultCard('成长方案解读', (
+              <View>
+                {eduInterpretation.personality && (
+                  <View className='mb-3'>
+                    <Text className='block text-sm font-bold text-[#1A1A1A] mb-1'>性格特质</Text>
+                    <Text className='block text-sm text-[#666666] leading-relaxed'>{eduInterpretation.personality}</Text>
+                  </View>
+                )}
+                {eduInterpretation.talents && (
+                  <View className='mb-3'>
+                    <Text className='block text-sm font-bold text-[#1A1A1A] mb-1'>天赋优势</Text>
+                    <Text className='block text-sm text-[#666666] leading-relaxed'>{eduInterpretation.talents}</Text>
+                  </View>
+                )}
+                {eduInterpretation.growth && (
+                  <View className='mb-3'>
+                    <Text className='block text-sm font-bold text-[#1A1A1A] mb-1'>成长短板</Text>
+                    <Text className='block text-sm text-[#666666] leading-relaxed'>{eduInterpretation.growth}</Text>
+                  </View>
+                )}
+                {eduInterpretation.education && (
+                  <View className='mb-3'>
+                    <Text className='block text-sm font-bold text-[#1A1A1A] mb-1'>科学教育建议</Text>
+                    <Text className='block text-sm text-[#666666] leading-relaxed'>{eduInterpretation.education}</Text>
+                  </View>
+                )}
+                {eduInterpretation.career && (
+                  <View className='mb-3'>
+                    <Text className='block text-sm font-bold text-[#1A1A1A] mb-1'>优势培养方向</Text>
+                    <Text className='block text-sm text-[#666666] leading-relaxed'>{eduInterpretation.career}</Text>
+                  </View>
+                )}
+              </View>
+            ))}
+
+            {/* 付费解锁区域 - 完整方案解读 */}
+            {!isInternal && !eduUnlocked && !isMember && (
+              <View className='rounded-2xl p-6 mb-4' style={{ backgroundColor: '#FFF8E7', border: '1px solid #E8D5B5' }}>
+                <Text className='block text-center text-lg font-bold text-[#8B7355] mb-2'>解锁完整成长方案</Text>
+                <Text className='block text-center text-sm text-[#666666] mb-4'>
+                  查看专属教育方案（事业发展/成长课题/月度计划）
+                </Text>
+                
+                {/* 单次付费 */}
+                <View
+                  className='w-full py-3 rounded-xl text-center mb-2'
+                  style={{ backgroundColor: '#8B7355' }}
+                  onClick={handleConsumeEdu}
+                >
+                  <Text className='block text-white font-bold text-base'>用1次解读解锁（¥38）</Text>
+                </View>
+                <Text className='block text-center text-xs text-[#999999] mb-4'>
+                  当前剩余：{quota} 次
+                </Text>
+
+                {/* 包月包年 */}
+                <View className='flex gap-2 mb-2'>
+                  <View
+                    className='flex-1 py-2 rounded-lg text-center'
+                    style={{ backgroundColor: '#D4A574', border: '1px solid #8B7355' }}
+                    onClick={() => Taro.navigateTo({ url: `/pages/payment/index?type=monthly&price=98` })}
+                  >
+                    <Text className='block text-white font-bold text-sm'>包月 ¥98</Text>
+                    <Text className='block text-white text-xs'>30天不限次</Text>
+                  </View>
+                  <View
+                    className='flex-1 py-2 rounded-lg text-center'
+                    style={{ backgroundColor: '#D4A574', border: '1px solid #8B7355' }}
+                    onClick={() => Taro.navigateTo({ url: `/pages/payment/index?type=yearly&price=398` })}
+                  >
+                    <Text className='block text-white font-bold text-sm'>包年 ¥398</Text>
+                    <Text className='block text-white text-xs'>365天不限次</Text>
+                  </View>
+                </View>
+                <Text className='block text-center text-xs text-[#999999]'>
+                  会员期间可无限次解读所有方案
+                </Text>
+              </View>
+            )}
+
+            {/* 完整方案解读 - 解锁后显示 */}
+            {!isInternal && eduUnlocked && eduInterpretation && (
+              <View>
+                {eduInterpretation.monthlyPlan && eduInterpretation.monthlyPlan.length > 0 && renderResultCard('月度落地计划', (
                   <View>
-                    {eduInterpretation.personality && (
-                      <View className='mb-3'>
-                        <Text className='block text-sm font-bold text-[#1A1A1A] mb-1'>性格特质</Text>
-                        <Text className='block text-sm text-[#666666] leading-relaxed'>{eduInterpretation.personality}</Text>
+                    {eduInterpretation.monthlyPlan.map((plan, idx) => (
+                      <View key={idx} className='mb-2'>
+                        <Text className='block text-sm text-[#666666] leading-relaxed'>
+                          {idx + 1}. {plan}
+                        </Text>
                       </View>
-                    )}
-                    {eduInterpretation.talents && (
-                      <View className='mb-3'>
-                        <Text className='block text-sm font-bold text-[#1A1A1A] mb-1'>天赋优势</Text>
-                        <Text className='block text-sm text-[#666666] leading-relaxed'>{eduInterpretation.talents}</Text>
-                      </View>
-                    )}
-                    {eduInterpretation.growth && (
-                      <View className='mb-3'>
-                        <Text className='block text-sm font-bold text-[#1A1A1A] mb-1'>成长短板</Text>
-                        <Text className='block text-sm text-[#666666] leading-relaxed'>{eduInterpretation.growth}</Text>
-                      </View>
-                    )}
-                    {eduInterpretation.education && (
-                      <View className='mb-3'>
-                        <Text className='block text-sm font-bold text-[#1A1A1A] mb-1'>科学教育建议</Text>
-                        <Text className='block text-sm text-[#666666] leading-relaxed'>{eduInterpretation.education}</Text>
-                      </View>
-                    )}
-                    {eduInterpretation.career && (
-                      <View className='mb-3'>
-                        <Text className='block text-sm font-bold text-[#1A1A1A] mb-1'>优势培养方向</Text>
-                        <Text className='block text-sm text-[#666666] leading-relaxed'>{eduInterpretation.career}</Text>
-                      </View>
-                    )}
+                    ))}
                   </View>
                 ))}
-              </>
-            ) : (
-              /* 解锁按钮 */
-              <View className='mt-6'>
-                <Card className='shadow-sm' style={{ borderRadius: '16px', backgroundColor: '#FFF8E7' }}>
-                  <CardContent className='p-5 text-center'>
-                    <Text className='block text-lg font-bold text-[#8B7355] mb-2'>解锁完整成长方案</Text>
-                    <Text className='block text-sm text-[#666666] mb-4'>
-                      消耗1次解读次数，查看专属教育方案
-                    </Text>
-                    <Button 
-                      className='w-full'
-                      style={{ backgroundColor: '#8B7355', color: '#FFFFFF' }}
-                      onClick={handleConsumeEdu}
-                    >
-                      用1次解读解锁完整方案（¥38）
-                    </Button>
-                    <Text className='block text-xs text-[#999999] mt-2'>
-                      当前剩余：{quota} 次
-                    </Text>
-                  </CardContent>
-                </Card>
               </View>
             )}
 
@@ -984,8 +1021,8 @@ export default function Index() {
               />
             )}
 
-            {/* 12组联合码 - 仅内部模式显示 */}
-            {isInternal && renderResultCard('多维特质拆解', (
+            {/* 12组联合码 - 始终显示，但不显示码数字 */}
+            {renderResultCard('多维特质拆解', (
               <View>
                 {codes.map((code: string, idx: number) => {
                   const isSpecial = isBirthday && isSpecialUnionCode(code)
