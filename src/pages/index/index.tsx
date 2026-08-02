@@ -196,8 +196,8 @@ export default function Index() {
       url: '/api/payment/benefits/status',
       method: 'GET',
     }).then(res => {
-      const resData = res.data as any
-      if (resData.code === 200 && resData.data) {
+      const resData = res?.data as any
+      if (resData?.code === 200 && resData?.data) {
         setQuota(resData.data.singleQuota || 0)
         setIsMember(resData.data.isActive || false)
       }
@@ -207,27 +207,33 @@ export default function Index() {
   // 消耗解锁（教育方案）
   const handleConsumeEdu = async () => {
     // 先检查权益
-    const res = await Network.containerRequest({
-      url: '/api/payment/benefits/status',
-      method: 'GET',
-    })
-    const resData = res.data as any
-    if (resData.code === 200 && resData.data) {
-      const q = resData.data.singleQuota || 0
-      const m = resData.data.isActive || false
-      if (!m && q <= 0) {
-        Taro.showModal({
-          title: '余额不足',
-          content: '当前无解读次数，是否购买？',
-          confirmText: '去购买',
-          success: (r) => {
-            if (r.confirm) {
-              Taro.navigateTo({ url: '/pages/payment/index' })
-            }
-          },
-        })
-        return false
+    let quota = 0
+    let isMember = false
+    try {
+      const res = await Network.containerRequest({
+        url: '/api/payment/benefits/status',
+        method: 'GET',
+      })
+      const resData = res?.data as any
+      if (resData?.code === 200 && resData?.data) {
+        quota = resData.data.singleQuota || 0
+        isMember = resData.data.isActive || false
       }
+    } catch (e) {
+      console.error('查询权益失败', e)
+    }
+    if (!isMember && quota <= 0) {
+      Taro.showModal({
+        title: '余额不足',
+        content: '当前无解读次数，是否购买？',
+        confirmText: '去购买',
+        success: (r) => {
+          if (r.confirm) {
+            Taro.navigateTo({ url: '/pages/payment/index' })
+          }
+        },
+      })
+      return false
     }
     
     // 构造生日参数
