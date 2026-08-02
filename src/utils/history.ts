@@ -53,9 +53,13 @@ export function getFeatureColor(type: FeatureType): string {
 export function getAllRecords(): HistoryRecord[] {
   try {
     const raw = Taro.getStorageSync(HISTORY_KEY)
+    console.log('[History] getAllRecords, raw:', raw, 'type:', typeof raw)
     if (!raw) return []
-    return JSON.parse(raw) as HistoryRecord[]
+    const parsed = JSON.parse(raw) as HistoryRecord[]
+    console.log('[History] getAllRecords, count:', parsed.length)
+    return parsed
   } catch (_e) {
+    console.log('[History] getAllRecords error:', _e)
     return []
   }
 }
@@ -71,7 +75,9 @@ export function saveRecord(params: {
   cloud_retain_until?: number
 }): HistoryRecord | null {
   try {
+    console.log('[History] saveRecord called, params:', params)
     const records = getAllRecords()
+    console.log('[History] saveRecord, existing records count:', records.length)
     const now = Date.now()
     const record: HistoryRecord = {
       id: generateId(),
@@ -87,9 +93,12 @@ export function saveRecord(params: {
       cloud_retain_until: params.cloud_retain_until || (now + 365 * 24 * 60 * 60 * 1000), // 默认365天
     }
     const newRecords = [record, ...records].slice(0, MAX_RECORDS)
+    console.log('[History] saveRecord, new records count:', newRecords.length)
     Taro.setStorageSync(HISTORY_KEY, JSON.stringify(newRecords))
+    console.log('[History] saveRecord success, id:', record.id)
     return record
   } catch (_e) {
+    console.log('[History] saveRecord error:', _e)
     return null
   }
 }
