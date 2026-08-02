@@ -26,10 +26,12 @@ export default function InternalPage() {
     if (pwd.trim() === '273456') {
       Taro.setStorageSync('isTestMember', '1')
       Taro.showToast({
-        title: '已开启测试会员',
+        title: '已开启测试会员（额度999）',
         icon: 'success',
         duration: 1500
       })
+      // 触发事件让首页更新状态
+      Taro.eventCenter.trigger('testMemberActivated')
       setTimeout(() => {
         Taro.navigateBack()
       }, 1500)

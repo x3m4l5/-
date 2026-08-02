@@ -1,6 +1,6 @@
 import { useState, useRef, useCallback, useEffect } from 'react'
 import { View, Text, ScrollView, Button as TaroButton } from '@tarojs/components'
-import Taro, { useDidShow, useShareAppMessage, useRouter } from '@tarojs/taro'
+import Taro, { useDidShow, useShareAppMessage, useRouter, eventCenter } from '@tarojs/taro'
 import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
@@ -61,6 +61,18 @@ export default function Index() {
       setIsMember(true)
     }
   })
+  
+  // 监听测试会员激活事件
+  useEffect(() => {
+    const onTestMemberActivated = () => {
+      setQuota(999)
+      setIsMember(true)
+    }
+    eventCenter.on('testMemberActivated', onTestMemberActivated)
+    return () => {
+      eventCenter.off('testMemberActivated', onTestMemberActivated)
+    }
+  }, [])
   
   // 生日输入
   const [year, setYear] = useState('')
