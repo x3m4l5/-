@@ -466,14 +466,17 @@ export default function Index() {
 
   // 返回：结果页→输入页，输入页→主宫格
   const goBack = useCallback(() => {
-    // 防御：防止重复点击
+    console.log('[goBack] showResult:', showResult, 'gridMode:', gridMode, 'inputType:', inputType)
     if (showResult) {
+      // 结果页→输入页
       setShowResult(false)
       setResult(null)
-    } else {
+    } else if (inputType) {
+      // 输入页→主宫格
+      setInputType(null as any)
       setGridMode('grid')
     }
-  }, [showResult])
+  }, [showResult, gridMode, inputType])
 
   // 血亲称谓辅助
   const getBloodLabel = (shiShen: string, g: string): string => {
