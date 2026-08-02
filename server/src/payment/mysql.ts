@@ -25,3 +25,11 @@ export function getPool(): mysql.Pool {
   }
   return pool
 }
+
+// 关闭连接池
+export async function closePool(): Promise<void> {
+  if (pool) {
+    await pool.end()
+    pool = null
+  }
+}

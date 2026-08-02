@@ -176,7 +176,7 @@ export class PaymentController {
       };
     }
 
-    const status = await getMembershipStatus(openid);
+    const status = await benefitsRepo.getMembershipStatus(openid);
     
     return {
       code: 200,

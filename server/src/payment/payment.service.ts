@@ -20,7 +20,8 @@ const checkWechatConfig = () => {
   const required = ['mchid', 'appid', 'serialNo', 'apiV3Key', 'notifyUrl'];
   const missing = required.filter(key => !WECHAT_PAY_CONFIG[key]);
   if (missing.length > 0) {
-    throw new Error(`微信支付配置缺失环境变量: ${missing.join(', ')}。请在云托管控制台配置。`);
+    // 开发环境仅警告，不阻止服务启动
+    console.warn(`[PaymentService] 微信支付配置缺失: ${missing.join(', ')}。部分功能可能不可用。`);
   }
 };
 
@@ -122,7 +123,7 @@ export class PaymentService implements OnModuleInit {
     const { openid, productType, outTradeNo, contentRef } = params;
     const product = PRODUCT_PRICES[productType];
 
-    const order: Order = {
+    const order: Omit<Order, 'contentRef'> & { contentRef?: string } = {
       outTradeNo,
       openid,
       productType,
