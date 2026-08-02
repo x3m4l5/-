@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import Taro, { useDidShow } from '@tarojs/taro'
+import Taro, { useDidShow, eventCenter } from '@tarojs/taro'
 import { View, Text, Input } from '@tarojs/components'
 import { Button } from '@/components/ui/button'
 import { Network } from '@/network'
@@ -31,7 +31,7 @@ export default function InternalPage() {
         duration: 1500
       })
       // 触发事件让首页更新状态
-      Taro.eventCenter.trigger('testMemberActivated')
+      eventCenter.trigger('testMemberActivated')
       setTimeout(() => {
         Taro.navigateBack()
       }, 1500)
