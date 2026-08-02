@@ -239,13 +239,13 @@ export default function Index() {
       method: 'POST',
       data: { birthday },
     })
-    const consumeData = consumeRes.data as any
-    if (consumeData.code === 200 && consumeData.data?.success) {
+    const consumeData = consumeRes?.data as any
+    if (consumeData?.code === 200 && consumeData.data?.success) {
       setEduUnlocked(true)
       setQuota(consumeData.data.quota || 0)
       return true
     } else {
-      Taro.showToast({ title: consumeData.msg || '消耗失败', icon: 'none' })
+      Taro.showToast({ title: consumeData?.msg || '消耗失败', icon: 'none' })
       return false
     }
   }
