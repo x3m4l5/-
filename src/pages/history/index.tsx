@@ -51,6 +51,7 @@ export default function HistoryPage() {
   // 每次页面显示时重新加载（从详情页返回后刷新）
   useDidShow(() => {
     const localRecords = getAllRecords()
+    console.log('[History Page] useDidShow, records count:', localRecords.length)
     // 按时间倒序排列
     localRecords.sort((a, b) => b.timestamp - a.timestamp)
     setRecords(localRecords)
@@ -59,6 +60,15 @@ export default function HistoryPage() {
 
   useEffect(() => {
     const localRecords = getAllRecords()
+    console.log('[History Page] useEffect, records count:', localRecords.length)
+    console.log('[History Page] raw storage key:', 'numerology_history_v3')
+    // 尝试直接读取存储
+    try {
+      const raw = Taro.getStorageSync('numerology_history_v3')
+      console.log('[History Page] direct storage read:', raw ? JSON.parse(raw) : null)
+    } catch (e) {
+      console.log('[History Page] storage read error:', e)
+    }
     localRecords.sort((a, b) => b.timestamp - a.timestamp)
     setRecords(localRecords)
     setLoading(false)

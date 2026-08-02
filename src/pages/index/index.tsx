@@ -192,6 +192,16 @@ export default function Index() {
     const openid = getOpenid()
     if (!openid) return
     
+    // ========== 测试会员检查 ==========
+    // 临时测试密码273456设置的测试会员身份（正式部署时删除）
+    const isTestMember = Taro.getStorageSync('isTestMember') === '1'
+    if (isTestMember) {
+      setQuota(999)
+      setIsMember(true)
+      return
+    }
+    // ========== 测试会员检查结束 ==========
+    
     Network.containerRequest({
       url: '/api/payment/benefits/status',
       method: 'GET',
@@ -359,6 +369,7 @@ export default function Index() {
 
   // 保存历史（本地 + 云端）
   const saveHistory = useCallback((type: string, input: string, resultData: any, isPaid = false) => {
+    console.log('[Index] saveHistory called, type:', type, 'input:', input)
     const summaryParts: string[] = []
     if (type === 'education') {
       summaryParts.push('已生成专属成长方案解读')
@@ -368,13 +379,14 @@ export default function Index() {
     const summary = summaryParts.join(' | ') || '已解读'
 
     // 保存到本地存储
-    saveRecord({
+    const saved = saveRecord({
       feature_type: type as 'birthday' | 'phone' | 'name' | 'education',
       input_data: input,
       result_summary: summary,
       result: resultData,
       isPaid,
     })
+    console.log('[Index] saveRecord result:', saved)
 
     // 仅付费记录同步到云端（免费记录仅本地存储）
     if (isPaid) {

@@ -56,6 +56,17 @@ export default function HistoryDetailPage() {
 
   // 查询权益状态
   useEffect(() => {
+    // ========== 测试会员检查 ==========
+    // 临时测试密码273456设置的测试会员身份（正式部署时删除）
+    const isTestMember = Taro.getStorageSync('isTestMember') === '1'
+    if (isTestMember) {
+      setQuota(999)
+      setIsMember(true)
+      setUnlocked(true)
+      return
+    }
+    // ========== 测试会员检查结束 ==========
+    
     Network.containerRequest({
       url: '/api/payment/benefits/status',
       method: 'GET',

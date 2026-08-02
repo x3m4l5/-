@@ -21,6 +21,22 @@ export default function InternalPage() {
       return
     }
 
+    // ========== 临时测试密码：273456 ==========
+    // 用途：测试会员身份（正式部署时删除此段代码）
+    if (pwd.trim() === '273456') {
+      Taro.setStorageSync('isTestMember', '1')
+      Taro.showToast({
+        title: '已开启测试会员',
+        icon: 'success',
+        duration: 1500
+      })
+      setTimeout(() => {
+        Taro.navigateBack()
+      }, 1500)
+      return
+    }
+    // ========== 临时测试密码结束 ==========
+
     setLoading(true)
     setError('')
 
