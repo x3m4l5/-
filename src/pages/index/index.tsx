@@ -53,6 +53,15 @@ export default function Index() {
     }
   }, [])
   
+  // 每次页面显示时检查测试会员状态
+  useDidShow(() => {
+    const isTestMember = Taro.getStorageSync('isTestMember') === '1'
+    if (isTestMember) {
+      setQuota(999)
+      setIsMember(true)
+    }
+  })
+  
   // 生日输入
   const [year, setYear] = useState('')
   const [month, setMonth] = useState('')
