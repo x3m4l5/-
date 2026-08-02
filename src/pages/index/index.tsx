@@ -187,20 +187,35 @@ export default function Index() {
   const [eduIntroNoToday, setEduIntroNoToday] = useState(false)
   const [eduIntroNoForever, setEduIntroNoForever] = useState(false)
 
-  // 查询权益状态
+  // 监听测试会员状态变化
+  useEffect(() => {
+    const checkTestMember = () => {
+      const isTestMember = Taro.getStorageSync('isTestMember') === '1'
+      if (isTestMember) {
+        setQuota(999)
+        setIsMember(true)
+      }
+    }
+    // 首次检查
+    checkTestMember()
+    // 监听 storage 变化（H5）
+    const timer = setInterval(() => {
+      const wasTestMember = Taro.getStorageSync('isTestMember') === '1'
+      if (wasTestMember) {
+        checkTestMember()
+      }
+    }, 1000)
+    return () => clearInterval(timer)
+  }, [])
+
+  // 查询权益状态（数据库）
   useEffect(() => {
     const openid = getOpenid()
     if (!openid) return
     
-    // ========== 测试会员检查 ==========
-    // 临时测试密码273456设置的测试会员身份（正式部署时删除）
+    // 如果是测试会员，跳过数据库查询
     const isTestMember = Taro.getStorageSync('isTestMember') === '1'
-    if (isTestMember) {
-      setQuota(999)
-      setIsMember(true)
-      return
-    }
-    // ========== 测试会员检查结束 ==========
+    if (isTestMember) return
     
     Network.containerRequest({
       url: '/api/payment/benefits/status',
@@ -219,6 +234,15 @@ export default function Index() {
     // 先检查权益
     let quota = 0
     let isMember = false
+
+    // ========== 测试会员优先检查 ==========
+    const isTestMember = Taro.getStorageSync('isTestMember') === '1'
+    if (isTestMember) {
+      quota = 999
+      isMember = true
+    } else {
+    // ========== 测试会员检查结束 ==========
+
     try {
       const res = await Network.containerRequest({
         url: '/api/payment/benefits/status',
@@ -231,6 +255,7 @@ export default function Index() {
       }
     } catch (e) {
       console.error('查询权益失败', e)
+    }
     }
     if (!isMember && quota <= 0) {
       Taro.showModal({

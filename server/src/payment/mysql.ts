@@ -1,6 +1,9 @@
-import mysql from 'mysql2/promise'
-let pool: mysql.Pool | null = null
-export function getPool(): mysql.Pool {
+// 使用 require 避免 ES module 导入问题
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const mysql = require('mysql2/promise');
+let pool: any = null;
+
+export function getPool(): any {
   if (!pool) {
     // 用户名：兼容 MYSQL_USERNAME（项目AI实际读取）与 MYSQL_USER（早期brief稿）两种命名
     const user = process.env.MYSQL_USERNAME || process.env.MYSQL_USER || 'root'
