@@ -1038,10 +1038,13 @@ export default function Index() {
                         <Badge className='text-xs' style={{ backgroundColor: '#F5F5F5', color: '#999999' }}>
                           <Text className='text-xs' style={{ color: '#999999' }}>{kbLabel}</Text>
                         </Badge>
-                        <Badge className='text-xs' style={{ backgroundColor: '#F0EBF5', color: '#9B7ED8' }}>
-                          <Text className='text-xs' style={{ color: '#9B7ED8' }}>{shiShen}</Text>
-                        </Badge>
-                        {bloodLabel && (
+                        {/* 十神和血亲标签仅内部模式显示 */}
+                        {isInternal && shiShen && (
+                          <Badge className='text-xs' style={{ backgroundColor: '#F0EBF5', color: '#9B7ED8' }}>
+                            <Text className='text-xs' style={{ color: '#9B7ED8' }}>{shiShen}</Text>
+                          </Badge>
+                        )}
+                        {isInternal && bloodLabel && (
                           <Badge className='text-xs' style={{ backgroundColor: '#E8F5EE', color: '#6BC78F' }}>
                             <Text className='text-xs' style={{ color: '#6BC78F' }}>→ {bloodLabel}</Text>
                           </Badge>
