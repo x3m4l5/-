@@ -6,6 +6,7 @@ import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { saveRecord } from '@/utils/history'
+import { getPaidKnowledge, formatKnowledgeForDisplay } from '@/utils/paid-knowledge'
 import { saveHistory as saveHistoryToCloud } from '@/utils/cloud'
 import { isPrivacyAgreed, agreePrivacy } from '@/utils/privacy'
 import { Network } from '@/network'
@@ -921,7 +922,9 @@ export default function Index() {
     const { E, F, G } = result
     const efgCode = `${E}${F}${G}`
     const eduInterpretation = eduKnowledge[efgCode] || null
-    const basic81Interpretation = getUnionCodeInterpretation(efgCode, '2')
+    // 获取付费知识库内容（会员时显示完整解读）
+    const paidKnowledge = getPaidKnowledge(efgCode)
+    const paidKnowledgeText = paidKnowledge ? formatKnowledgeForDisplay(paidKnowledge.fullText) : ''
 
     return (
       <View style={{ backgroundColor: '#F8F6F0' }}>
@@ -937,13 +940,6 @@ export default function Index() {
                 <Text className='block text-sm text-[#666666]'>
                   {eduGender}
                 </Text>
-                {basic81Interpretation && (
-                  <View className='mt-3'>
-                    <Text className='block text-sm text-[#333333] leading-relaxed'>
-                      {basic81Interpretation}
-                    </Text>
-                  </View>
-                )}
               </View>
             ))}
 
@@ -1029,9 +1025,13 @@ export default function Index() {
             )}
 
             {/* 完整方案解读 - 会员或已解锁时显示（内部模式也应显示付费内容） */}
-            {(eduUnlocked || isMember) && eduInterpretation && (
+            {(eduUnlocked || isMember) && (
               <View>
-                {eduInterpretation.monthlyPlan && eduInterpretation.monthlyPlan.length > 0 && renderResultCard('月度落地计划', (
+                {paidKnowledgeText ? renderResultCard('付费完整解读', (
+                  <Text className='block text-sm text-[#666666] leading-relaxed whitespace-pre-wrap'>
+                    {paidKnowledgeText}
+                  </Text>
+                )) : eduInterpretation?.monthlyPlan && eduInterpretation.monthlyPlan.length > 0 && renderResultCard('月度落地计划', (
                   <View>
                     {eduInterpretation.monthlyPlan.map((plan, idx) => (
                       <View key={idx} className='mb-2'>
