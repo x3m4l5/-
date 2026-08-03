@@ -936,12 +936,12 @@ export default function Index() {
                 <Text className='block text-sm text-[#666666]'>
                   性别：{eduGender}
                 </Text>
-                <Text className='block text-sm text-[#666666]'>
-                  主性格联合码(EFG)：{efgCode}
-                </Text>
-                <Text className='block text-sm text-[#666666]'>
-                  基础81组解读：{eduInterpretation ? '有' : '暂无'}
-                </Text>
+                {eduInterpretation?.personality && (
+                  <View className='mt-2 pt-2 border-t border-gray-200'>
+                    <Text className='block text-sm font-bold text-[#1A1A1A] mb-1'>基础81组·主性格解读</Text>
+                    <Text className='block text-sm text-[#666666] leading-relaxed'>{eduInterpretation.personality}</Text>
+                  </View>
+                )}
               </View>
             ))}
 
