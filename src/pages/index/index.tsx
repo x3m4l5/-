@@ -921,6 +921,7 @@ export default function Index() {
     const { E, F, G } = result
     const efgCode = `${E}${F}${G}`
     const eduInterpretation = eduKnowledge[efgCode] || null
+    const basic81Interpretation = getUnionCodeInterpretation(efgCode, '2')
 
     return (
       <View style={{ backgroundColor: '#F8F6F0' }}>
@@ -936,6 +937,13 @@ export default function Index() {
                 <Text className='block text-sm text-[#666666]'>
                   {eduGender}
                 </Text>
+                {basic81Interpretation && (
+                  <View className='mt-3'>
+                    <Text className='block text-sm text-[#333333] leading-relaxed'>
+                      {basic81Interpretation}
+                    </Text>
+                  </View>
+                )}
               </View>
             ))}
 
