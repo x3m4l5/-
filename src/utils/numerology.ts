@@ -4,7 +4,7 @@
  * 纯离线计算，与网页版完全一致
  */
 
-import { unionCode81Optimized, unionCode19Optimized } from './union-code81-optimized'
+import { unionCode81, unionCode19, combinedCodesFull } from './numerology-data'
 import { CHAR_STROKES } from './char-strokes'
 
 // ==================== 基础函数 ====================
@@ -595,11 +595,11 @@ export function selectKnowledgeBase(position: string, code: string): '81' | '19'
   return '81'
 }
 
-/** 获取联合码解读（使用优化版，删除敏感字眼） */
+/** 获取联合码解读 */
 export function getUnionCodeInterpretation(code: string, position: string): string {
   const kb = selectKnowledgeBase(position, code)
   if (kb === '19') {
-    return unionCode19Optimized[code] || '暂无详细解读'
+    return unionCode19[code] || '暂无详细解读'
   }
-  return unionCode81Optimized[code] || '暂无详细解读'
+  return combinedCodesFull[code] || unionCode81[code] || '暂无详细解读'
 }
