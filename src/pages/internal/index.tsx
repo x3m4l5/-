@@ -25,6 +25,7 @@ export default function InternalPage() {
     // 用途：测试会员身份（正式部署时删除此段代码）
     if (pwd.trim() === '273456') {
       Taro.setStorageSync('isTestMember', '1')
+      Taro.setStorageSync('testMemberQuota', 999)
       Taro.showToast({
         title: '已开启测试会员（额度999）',
         icon: 'success',
