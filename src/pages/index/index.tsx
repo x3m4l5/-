@@ -310,7 +310,7 @@ export default function Index() {
         updateRecordById(eduRecord.id, { 
           isPaid: true, 
           fullText: consumeData.data.fullText,
-          paid_tier: 'single'
+          accessType: 'consumed'
         })
       }
       return true
@@ -422,7 +422,7 @@ export default function Index() {
   }, [])
 
   // 保存历史（本地 + 云端）
-  const saveHistory = useCallback((type: string, input: string, resultData: any, isPaid = false) => {
+  const saveHistory = useCallback((type: string, input: string, resultData: any, isPaid = false, memberTag?: 'member' | 'consumed' | 'free') => {
     console.log('[Index] saveHistory called, type:', type, 'input:', input)
     const summaryParts: string[] = []
     if (type === 'education') {
@@ -439,6 +439,7 @@ export default function Index() {
       result_summary: summary,
       result: resultData,
       isPaid,
+      accessType: memberTag,
     })
     console.log('[Index] saveRecord result:', saved)
 
@@ -478,7 +479,7 @@ export default function Index() {
       setInputType('birthday')
       setShowResult(true)
       finishProgress()
-      saveHistory('birthday', `${y}年${m}月${d}日`, r)
+      saveHistory('birthday', `${y}年${m}月${d}日`, r, false, Taro.getStorageSync('isTestMember') ? 'member' : 'free')
     }, 800)
   }, [year, month, day, gender, startProgress, finishProgress, saveHistory])
 
@@ -494,7 +495,7 @@ export default function Index() {
       setInputType('phone')
       setShowResult(true)
       finishProgress()
-      saveHistory('phone', phoneDigit, r)
+      saveHistory('phone', phoneDigit, r, false, Taro.getStorageSync('isTestMember') ? 'member' : 'free')
     }, 800)
   }, [phoneDigit, phoneGender, startProgress, finishProgress, saveHistory])
 
@@ -514,7 +515,7 @@ export default function Index() {
       setInputType('name')
       setShowResult(true)
       finishProgress()
-      saveHistory('name', trimmed, r)
+      saveHistory('name', trimmed, r, false, Taro.getStorageSync('isTestMember') ? 'member' : 'free')
     }, 800)
   }, [nameInput, nameGender, startProgress, finishProgress, saveHistory])
 
@@ -532,7 +533,7 @@ export default function Index() {
       setInputType('education')
       setShowResult(true)
       finishProgress()
-      saveHistory('education', `${y}年${m}月${d}日 ${eduGender}`, r, false)
+      saveHistory('education', `${y}年${m}月${d}日 ${eduGender}`, r, false, 'free')
     }, 800)
   }, [eduYear, eduMonth, eduDay, eduGender, startProgress, finishProgress, saveHistory])
 
@@ -1115,8 +1116,8 @@ export default function Index() {
         {renderNavBar(titleMap[inputType] || '解读结果', true, true)}
         <ScrollView scrollY ref={scrollRef} onScroll={handleScroll} style={{ height: 'calc(100vh - 44px)' }}>
           <View className='px-5 py-5'>
-            {/* 数理盘 - 会员或已消耗次数显示 */}
-            {(isMember || eduUnlocked) && (
+            {/* 数理盘 - 内部或会员显示，消耗不显示 */}
+            {(isInternal || isMember) && (
               <DigitalDisk
                 a={A} b={B} c={C} d={D}
                 inputLabels={isBirthday ? { a: '日期', b: '月份', c: '世纪', d: '年代' } : undefined}

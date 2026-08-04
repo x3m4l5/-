@@ -265,8 +265,8 @@ export default function HistoryDetailPage() {
               </CardContent>
             </Card>
 
-            {/* 数字盘 - 仅会员或已解锁显示 */}
-            {(isMember || unlocked) && (
+            {/* 数字盘 - 内部或会员显示，消耗不显示 */}
+            {(isInternal || isMember) && (
               <Card className="shadow-sm mb-4" style={{ borderRadius: '16px', boxShadow: '0 2px 12px rgba(0,0,0,0.06)' }}>
                 <CardContent className="p-5">
                   <Text className="block text-lg font-bold text-[#8B7355] mb-3">数字能量盘</Text>
@@ -552,8 +552,8 @@ export default function HistoryDetailPage() {
 
         <ScrollView scrollY ref={scrollRef} style={{ height: 'calc(100vh - 44px)' }}>
           <View className="px-5 py-5">
-            {/* 板块1：数理盘 - 会员或已消耗次数显示 */}
-            {(isMember || unlocked) && <DigitalDisk
+            {/* 板块1：数理盘 - 内部或会员显示，消耗不显示 */}
+            {(isInternal || isMember) && <DigitalDisk
               a={A} b={B} c={C} d={D}
               inputLabels={isBirthday ? { a: '日期', b: '月份', c: '世纪', d: '年代' } : undefined}
               onCodeClick={(code: string) => {

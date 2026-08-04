@@ -78,6 +78,7 @@ export function saveRecord(params: {
   paid_tier?: 'single' | 'monthly' | 'yearly'
   cloud_retain_until?: number
   fullText?: string
+  accessType?: 'member' | 'consumed' | 'free'
 }): HistoryRecord | null {
   try {
     console.log('[History] saveRecord called, params:', params)
@@ -97,6 +98,7 @@ export function saveRecord(params: {
       paid_tier: params.paid_tier,
       cloud_retain_until: params.cloud_retain_until || (now + 365 * 24 * 60 * 60 * 1000), // 默认365天
       fullText: params.fullText,
+      accessType: params.accessType,
     }
     const newRecords = [record, ...records].slice(0, MAX_RECORDS)
     console.log('[History] saveRecord, new records count:', newRecords.length)
