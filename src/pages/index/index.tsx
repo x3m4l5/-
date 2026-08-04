@@ -5,7 +5,7 @@ import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
-import { saveRecord } from '@/utils/history'
+import { saveRecord, getAllRecords, updateRecordById } from '@/utils/history'
 import { getPaidKnowledge, formatKnowledgeForDisplay } from '@/utils/paid-knowledge'
 import { saveHistory as saveHistoryToCloud } from '@/utils/cloud'
 import { isPrivacyAgreed, agreePrivacy } from '@/utils/privacy'
@@ -304,9 +304,21 @@ export default function Index() {
       data: { birthday },
     })
     const consumeData = consumeRes?.data as any
-    if (consumeData?.code === 200 && consumeData.data?.success) {
+    if (consumeData?.code === 200 && consumeData.data?.fullText) {
       setEduUnlocked(true)
       setQuota(consumeData.data.quota || 0)
+      // 保存付费全文到本地，供历史记录使用
+      Taro.setStorageSync('lastEduFullText', consumeData.data.fullText)
+      // 更新历史记录：标记已解锁并保存 fullText
+      const records = getAllRecords()
+      const eduRecord = records.find(r => r.feature_type === 'education')
+      if (eduRecord) {
+        updateRecordById(eduRecord.id, { 
+          isPaid: true, 
+          fullText: consumeData.data.fullText,
+          paid_tier: 'single'
+        })
+      }
       return true
     } else {
       Taro.showToast({ title: consumeData?.msg || '消耗失败', icon: 'none' })

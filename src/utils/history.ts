@@ -15,6 +15,8 @@ export interface HistoryRecord {
   content_ref?: string        // 联合码key（如 "112"），用于查表消费知识库
   paid_tier?: 'single' | 'monthly' | 'yearly'  // 付费档位
   cloud_retain_until?: number // 云留存截止时间戳（created_at + 365天）
+  // 付费全文
+  fullText?: string
 }
 
 const HISTORY_KEY = 'numerology_history_v3'
@@ -73,6 +75,7 @@ export function saveRecord(params: {
   content_ref?: string
   paid_tier?: 'single' | 'monthly' | 'yearly'
   cloud_retain_until?: number
+  fullText?: string
 }): HistoryRecord | null {
   try {
     console.log('[History] saveRecord called, params:', params)
@@ -91,6 +94,7 @@ export function saveRecord(params: {
       content_ref: params.content_ref,
       paid_tier: params.paid_tier,
       cloud_retain_until: params.cloud_retain_until || (now + 365 * 24 * 60 * 60 * 1000), // 默认365天
+      fullText: params.fullText,
     }
     const newRecords = [record, ...records].slice(0, MAX_RECORDS)
     console.log('[History] saveRecord, new records count:', newRecords.length)
