@@ -164,7 +164,7 @@ export default function HistoryDetailPage() {
           // 合并进既有记录（UPDATE，不新增第二条）
           updateRecordById(record.id, {
             isPaid: true,
-            result: { ...record.result, fullText: resData.data.fullText },
+            fullText: resData.data.fullText,
           })
         }
         Taro.showToast({ title: '解锁成功', icon: 'success' })

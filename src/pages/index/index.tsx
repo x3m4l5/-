@@ -534,9 +534,10 @@ export default function Index() {
       setInputType('education')
       setShowResult(true)
       finishProgress()
-      // 会员/测试会员时获取已保存的 fullText
+      // 会员/测试会员时获取 fullText
+      const efg = r ? `${r.E}${r.F}${r.G}` : ''
       const lastFullText = (isMember || Taro.getStorageSync('isTestMember')) 
-        ? Taro.getStorageSync('lastEduFullText') || '' 
+        ? getPaidKnowledge(efg)?.fullText || '' 
         : ''
       saveHistory('education', `${y}年${m}月${d}日 ${eduGender}`, r, false, (isMember || Taro.getStorageSync('isTestMember')) ? 'member' : 'free', lastFullText)
     }, 800)
