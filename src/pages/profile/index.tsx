@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import { View, Text } from '@tarojs/components'
-import Taro from '@tarojs/taro'
+import Taro, { useDidShow } from '@tarojs/taro'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { Card, CardContent } from '@/components/ui/card'
 import {
@@ -66,6 +66,18 @@ export default function ProfilePage() {
     }
     checkLoginStatus()
   }, [])
+
+  useDidShow(() => {
+    // 每次进入页面时重新检查本地测试会员状态
+    const localTestMember = Taro.getStorageSync('isTestMember')
+    const localQuota = Taro.getStorageSync('testMemberQuota')
+    if (localTestMember) {
+      setIsLoggedIn(true)
+      setOpenId(getOpenid() || 'test-user')
+      setQuota(localQuota || 999)
+      setIsMember(true)
+    }
+  })
 
   // 内部密码验证（简化版：使用 prompt 替代）
   const handleInternalVerify = async () => {
