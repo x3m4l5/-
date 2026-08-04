@@ -62,19 +62,13 @@ export default function Index() {
       setQuota(999)
       setIsMember(true)
     }
-  })
-  
-  // 监听测试会员激活事件
-  useEffect(() => {
+    // 监听测试会员激活事件
     const onTestMemberActivated = () => {
       setQuota(999)
       setIsMember(true)
     }
     eventCenter.on('testMemberActivated', onTestMemberActivated)
-    return () => {
-      eventCenter.off('testMemberActivated', onTestMemberActivated)
-    }
-  }, [])
+  })
   
   // 生日输入
   const [year, setYear] = useState('')
