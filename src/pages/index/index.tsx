@@ -21,6 +21,7 @@ import {
   isSpecialUnionCode,
   root,
 } from '@/utils/numerology'
+import { getChildInterpretation } from '@/utils/numerology-data-children'
 import { CHAR_STROKES } from '@/utils/char-strokes'
 import DigitalDisk from '@/components/DigitalDisk'
 import { eduKnowledge } from '@/utils/edu-knowledge'
@@ -940,23 +941,25 @@ export default function Index() {
                 <Text className='block text-sm text-[#666666]'>
                   {eduGender}
                 </Text>
-                {/* 基础81组联合码解读 */}
+                {/* 基础81组联合码解读 - 文影专属成长方案使用儿童成长版 */}
                 {(() => {
-                  const basic81Text = getUnionCodeInterpretation(efgCode, '2') || ''
-                  // 优化措辞，删除敏感字眼，丰富内容
-                  const optimizedText = basic81Text
-                    .replace(/婚姻不顺[，,。]/g, '')
-                    .replace(/缺什么数字[，,。]/g, '')
-                    .replace(/注意：[，。]/g, '')
-                    .replace(/正面：机会来临，自信创造。/g, '天赋异禀，机遇垂青，当以自信之志把握先机。')
-                    .replace(/负面：贪心独拥，孤独。[，。]/g, '需防孤芳自赏，广结善缘方能行稳致远。')
-                  return optimizedText ? (
+                  const childInterpretation = getChildInterpretation(efgCode)
+                  if (!childInterpretation) return null
+                  return (
                     <View className='mt-3 pt-3 border-t border-[#E5E5E5]'>
+                      <Text className='block text-sm font-bold text-[#1A1A1A] mb-2'>{childInterpretation.title}</Text>
                       <Text className='block text-sm text-[#666666] leading-relaxed'>
-                        {optimizedText}
+                        {childInterpretation.content}
                       </Text>
+                      {childInterpretation.guidance && (
+                        <View className='mt-2 pt-2 border-t border-dashed border-[#E5E5E5]'>
+                          <Text className='block text-sm text-[#666666] leading-relaxed'>
+                            {childInterpretation.guidance}
+                          </Text>
+                        </View>
+                      )}
                     </View>
-                  ) : null
+                  )
                 })()}
               </View>
             ))}
