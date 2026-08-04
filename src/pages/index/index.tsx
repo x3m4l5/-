@@ -1057,6 +1057,10 @@ export default function Index() {
             {/* 完整方案解读 - 会员或已解锁时显示（内部模式也应显示付费内容） */}
             {(eduUnlocked || isMember) && (
               <View>
+                {/* 显示主性格联合码 */}
+                <Text className='block text-center text-sm text-[#8B7355] mb-4'>
+                  主性格联合码：{efgCode}
+                </Text>
                 {paidKnowledgeText ? renderResultCard('付费完整解读', (
                   <Text className='block text-sm text-[#666666] leading-relaxed whitespace-pre-wrap'>
                     {paidKnowledgeText}
