@@ -13,8 +13,9 @@ import {
   root,
 } from '@/utils/numerology'
 import { eduKnowledge } from '@/utils/edu-knowledge'
-import { getChildInterpretation } from '@/utils/numerology-data-children'
 import { getRecordById, updateRecordById, type HistoryRecord } from '@/utils/history'
+import { getPaidKnowledge } from '@/utils/paid-knowledge'
+import { getChildInterpretation } from '@/utils/numerology-data-children'
 import DigitalDisk from '@/components/DigitalDisk'
 import { Network } from '@/network'
 
@@ -47,8 +48,8 @@ export default function HistoryDetailPage() {
 
   // 消耗解锁状态
   const [unlocked, setUnlocked] = useState(() => {
-    // 如果记录已有完整解读且已付费，则直接解锁
-    return record?.isPaid && record?.fullText ? true : false
+    // 如果记录已有完整解读、已付费、或有结果数据，则直接解锁
+    return record?.isPaid === true || !!record?.fullText || !!record?.result
   })
   const [quota, setQuota] = useState(0)
   const [isMember, setIsMember] = useState(false)
@@ -64,27 +65,22 @@ export default function HistoryDetailPage() {
       setQuota(999)
       setIsMember(true)
       setUnlocked(true)
-      // 测试会员：如果历史记录没有 fullText，重新获取
-      if (!record?.fullText && record?.input_data) {
-        const match = record.input_data.match(/(\d{4})年(\d{1,2})月(\d{1,2})日/)
-        if (match) {
-          const birthday = `${match[1]}-${match[2].padStart(2, '0')}-${match[3].padStart(2, '0')}`
-          Network.containerRequest({
-            url: '/api/interpretation/consume',
-            method: 'POST',
-            data: { birthday },
-          }).then((res: any) => {
-            const data = res?.data
-            if (data?.code === 200 && data?.data?.fullText) {
-              updateRecordById(record.id, { fullText: data.data.fullText })
-            }
-          }).catch(() => {})
+      // 会员/消耗次数用户：尝试从 record.result 补全本地付费全文
+      if (!record?.fullText && record?.result) {
+        const { E = 0, F = 0, G = 0 } = record.result
+        const efgCode = `${E}${F}${G}`
+        const paid = getPaidKnowledge(efgCode)
+        if (paid?.fullText) {
+          updateRecordById(record.id, { fullText: paid.fullText, isPaid: true })
+          setFullText(paid.fullText)
         }
+      } else if (record?.fullText) {
+        setFullText(record.fullText)
       }
       return
     }
     // ========== 测试会员检查结束 ==========
-    
+
     Network.containerRequest({
       url: '/api/payment/benefits/status',
       method: 'GET',
@@ -97,26 +93,13 @@ export default function HistoryDetailPage() {
         if (resData.data?.isActive) {
           setUnlocked(true)
           setIsMember(true)
-          // 如果历史记录没有 fullText，重新获取
-          if (!record?.fullText && record?.input_data) {
-            const match = record.input_data.match(/(\d{4})年(\d{1,2})月(\d{1,2})日/)
-            if (match) {
-              const birthday = `${match[1]}-${match[2].padStart(2, '0')}-${match[3].padStart(2, '0')}`
-              Network.containerRequest({
-                url: '/api/interpretation/consume',
-                method: 'POST',
-                data: { birthday },
-              }).then((res2: any) => {
-                const data = res2?.data
-                if (data?.code === 200 && data?.data?.fullText) {
-                  updateRecordById(record.id, { fullText: data.data.fullText })
-                }
-              }).catch(() => {})
-            }
+          // 如果历史记录没有 fullText，使用本地补全（已在上面处理）
+          if (record?.fullText) {
+            setFullText(record.fullText)
           }
         }
-      }
-    }).catch(() => {})
+        }
+      }).catch(() => {});
   }, [])
 
   // 消耗解锁
