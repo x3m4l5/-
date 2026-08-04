@@ -944,9 +944,12 @@ export default function Index() {
                 <Text className='block text-sm text-[#666666]'>
                   {result.yearDisplay || `${eduYear}年${eduMonth}月${eduDay}日`}
                 </Text>
-                <Text className='block text-sm text-[#666666]'>
-                  {eduGender}
-                </Text>
+                {/* 会员或消耗次数后显示联合码数值 */}
+                {(isMember || eduUnlocked) && (
+                  <Text className='block text-sm text-[#666666]'>
+                    主性格联合码：{efgCode}
+                  </Text>
+                )}
                 {/* 基础81组联合码解读 - 文影专属成长方案使用儿童成长版 */}
                 {(() => {
                   const childInterpretation = getChildInterpretation(efgCode)
