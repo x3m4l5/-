@@ -13,6 +13,7 @@ import {
   root,
 } from '@/utils/numerology'
 import { eduKnowledge } from '@/utils/edu-knowledge'
+import { getChildInterpretation } from '@/utils/numerology-data-children'
 import DigitalDisk from '@/components/DigitalDisk'
 import { getRecordById, updateRecordById, type HistoryRecord } from '@/utils/history'
 import { Network } from '@/network'
@@ -245,6 +246,60 @@ export default function HistoryDetailPage() {
 
         <ScrollView scrollY ref={scrollRef} style={{ height: 'calc(100vh - 44px)' }}>
           <View className="px-5 py-5">
+            {/* 基础信息区域 */}
+            <Card className="shadow-sm mb-4" style={{ borderRadius: '16px', boxShadow: '0 2px 12px rgba(0,0,0,0.06)' }}>
+              <CardContent className="p-5">
+                <Text className="block text-lg font-bold text-[#8B7355] mb-3">基础信息</Text>
+                {/* 生日 */}
+                <View className="flex items-start mb-2">
+                  <Text className="block text-sm text-[#999] w-20 shrink-0">生日</Text>
+                  <Text className="block text-sm text-[#1A1A1A]">{result.birthday || record?.input_data || '-'}</Text>
+                </View>
+                {/* 性别 */}
+                <View className="flex items-start">
+                  <Text className="block text-sm text-[#999] w-20 shrink-0">性别</Text>
+                  <Text className="block text-sm text-[#1A1A1A]">{(result.gender || 'male') === 'male' ? '男' : '女'}</Text>
+                </View>
+              </CardContent>
+            </Card>
+
+            {/* 数字盘 */}
+            <Card className="shadow-sm mb-4" style={{ borderRadius: '16px', boxShadow: '0 2px 12px rgba(0,0,0,0.06)' }}>
+              <CardContent className="p-5">
+                <Text className="block text-lg font-bold text-[#8B7355] mb-3">数字能量盘</Text>
+                <DigitalDisk
+                  a={result.A} b={result.B} c={result.C} d={result.D}
+                />
+              </CardContent>
+            </Card>
+
+            {/* 81组联合码解读 - 儿童成长版 */}
+            <Card className="shadow-sm mb-4" style={{ borderRadius: '16px', boxShadow: '0 2px 12px rgba(0,0,0,0.06)' }}>
+              <CardContent className="p-5">
+                <Text className="block text-lg font-bold text-[#8B7355] mb-3">主性格联合码解读</Text>
+                <View className="space-y-3">
+                  {isMember || unlocked ? (
+                    <>
+                      <Text className="block text-sm text-[#1A1A1A] mb-2">主性格联合码：{efgCode}</Text>
+                      {(() => {
+                        const childInterp = getChildInterpretation(efgCode)
+                        return childInterp ? (
+                          <>
+                            <Text className="block text-sm font-bold text-[#1A1A1A]">{childInterp.title}</Text>
+                            <Text className="block text-sm text-[#666] leading-relaxed">{childInterp.content}</Text>
+                          </>
+                        ) : (
+                          <Text className="block text-sm text-[#999]">暂无解读</Text>
+                        )
+                      })()}
+                    </>
+                  ) : (
+                    <Text className="block text-sm text-[#999]">解锁后查看完整解读</Text>
+                  )}
+                </View>
+              </CardContent>
+            </Card>
+
             {/* education 只显示成长方案解读，不显示数字盘/联合码 */}
 
             {eduInterp && renderResultCard('成长方案解读', (
