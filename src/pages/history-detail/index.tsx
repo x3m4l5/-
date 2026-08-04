@@ -282,21 +282,25 @@ export default function HistoryDetailPage() {
               <CardContent className="p-5">
                 <Text className="block text-lg font-bold text-[#8B7355] mb-3">主性格联合码解读</Text>
                 <View className="space-y-3">
-                  {isMember || unlocked ? (
-                    <>
-                      <Text className="block text-sm text-[#1A1A1A] mb-2">主性格联合码：{efgCode}</Text>
-                      {(() => {
-                        const childInterp = getChildInterpretation(efgCode)
-                        return childInterp ? (
-                          <>
-                            <Text className="block text-sm font-bold text-[#1A1A1A]">{childInterp.title}</Text>
-                            <Text className="block text-sm text-[#666] leading-relaxed">{childInterp.content}</Text>
-                          </>
-                        ) : (
-                          <Text className="block text-sm text-[#999]">暂无解读</Text>
-                        )
-                      })()}
-                    </>
+                  {/* 联合码数字 - 内部或会员显示 */}
+                  {isInternal || isMember ? (
+                    <Text className="block text-sm text-[#1A1A1A] mb-2">主性格联合码：{efgCode}</Text>
+                  ) : (
+                    <Text className="block text-sm text-[#999] mb-2">主性格联合码：***</Text>
+                  )}
+                  {/* 联合码解读 - 内部或会员或已解锁显示 */}
+                  {isInternal || isMember || unlocked ? (
+                    (() => {
+                      const childInterp = getChildInterpretation(efgCode)
+                      return childInterp ? (
+                        <>
+                          <Text className="block text-sm font-bold text-[#1A1A1A]">{childInterp.title}</Text>
+                          <Text className="block text-sm text-[#666] leading-relaxed">{childInterp.content}</Text>
+                        </>
+                      ) : (
+                        <Text className="block text-sm text-[#999]">暂无解读</Text>
+                      )
+                    })()
                   ) : (
                     <Text className="block text-sm text-[#999]">解锁后查看完整解读</Text>
                   )}

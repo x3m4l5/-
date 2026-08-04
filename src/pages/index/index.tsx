@@ -539,7 +539,7 @@ export default function Index() {
       const lastFullText = (isMember || Taro.getStorageSync('isTestMember')) 
         ? getPaidKnowledge(efg)?.fullText || '' 
         : ''
-      saveHistory('education', `${y}年${m}月${d}日 ${eduGender}`, r, false, (isMember || Taro.getStorageSync('isTestMember')) ? 'member' : 'free', lastFullText)
+      saveHistory('education', `${y}年${m}月${d}日 ${eduGender}`, r, (isMember || Taro.getStorageSync('isTestMember')), (isMember || Taro.getStorageSync('isTestMember')) ? 'member' : 'free', lastFullText)
     }, 800)
   }, [eduYear, eduMonth, eduDay, eduGender, startProgress, finishProgress, saveHistory])
 
@@ -972,9 +972,20 @@ export default function Index() {
                 <Text className='block text-sm text-[#666666]'>
                   {result.yearDisplay || `${eduYear}年${eduMonth}月${eduDay}日`}
                 </Text>
-                {/* 会员或消耗次数后显示联合码数值 */}
-                {(isMember || eduUnlocked) && (
-                  <Text className='block text-sm text-[#666666]'>
+                {/* 会员或内部人员后显示数字盘 */}
+                {(isInternal || isMember) && result && (
+                  <View className='mt-3'>
+                    <DigitalDisk
+                      a={result.A}
+                      b={result.B}
+                      c={result.C}
+                      d={result.D}
+                    />
+                  </View>
+                )}
+                {/* 会员或内部人员后显示联合码数值 */}
+                {(isInternal || isMember) && (
+                  <Text className='block text-sm text-[#666666] mt-3'>
                     主性格联合码：{efgCode}
                   </Text>
                 )}
@@ -1083,7 +1094,8 @@ export default function Index() {
             )}
 
             {/* 完整方案解读 - 会员或已解锁时显示（内部模式也应显示付费内容） */}
-            {(eduUnlocked || isMember) && (
+            {/* 会员或内部人员显示完整解读 */}
+            {(isInternal || isMember) && (
               <View>
                 {/* 显示主性格联合码 */}
                 <Text className='block text-center text-sm text-[#8B7355] mb-4'>
