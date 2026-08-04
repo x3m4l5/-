@@ -422,7 +422,7 @@ export default function Index() {
   }, [])
 
   // 保存历史（本地 + 云端）
-  const saveHistory = useCallback((type: string, input: string, resultData: any, isPaid = false, memberTag?: 'member' | 'consumed' | 'free') => {
+  const saveHistory = useCallback((type: string, input: string, resultData: any, isPaid = false, memberTag?: 'member' | 'consumed' | 'free', fullText?: string) => {
     console.log('[Index] saveHistory called, type:', type, 'input:', input)
     const summaryParts: string[] = []
     if (type === 'education') {
@@ -440,6 +440,7 @@ export default function Index() {
       result: resultData,
       isPaid,
       accessType: memberTag,
+      fullText,
     })
     console.log('[Index] saveRecord result:', saved)
 
@@ -533,7 +534,11 @@ export default function Index() {
       setInputType('education')
       setShowResult(true)
       finishProgress()
-      saveHistory('education', `${y}年${m}月${d}日 ${eduGender}`, r, false, (isMember || Taro.getStorageSync('isTestMember')) ? 'member' : 'free')
+      // 会员/测试会员时获取已保存的 fullText
+      const lastFullText = (isMember || Taro.getStorageSync('isTestMember')) 
+        ? Taro.getStorageSync('lastEduFullText') || '' 
+        : ''
+      saveHistory('education', `${y}年${m}月${d}日 ${eduGender}`, r, false, (isMember || Taro.getStorageSync('isTestMember')) ? 'member' : 'free', lastFullText)
     }, 800)
   }, [eduYear, eduMonth, eduDay, eduGender, startProgress, finishProgress, saveHistory])
 

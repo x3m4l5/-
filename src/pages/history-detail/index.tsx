@@ -14,8 +14,8 @@ import {
 } from '@/utils/numerology'
 import { eduKnowledge } from '@/utils/edu-knowledge'
 import { getChildInterpretation } from '@/utils/numerology-data-children'
-import DigitalDisk from '@/components/DigitalDisk'
 import { getRecordById, updateRecordById, type HistoryRecord } from '@/utils/history'
+import DigitalDisk from '@/components/DigitalDisk'
 import { Network } from '@/network'
 
 export default function HistoryDetailPage() {
@@ -65,7 +65,7 @@ export default function HistoryDetailPage() {
       setIsMember(true)
       setUnlocked(true)
       // 测试会员：如果历史记录没有 fullText，重新获取
-      if (!record?.result?.fullText && record?.input_data) {
+      if (!record?.fullText && record?.input_data) {
         const match = record.input_data.match(/(\d{4})年(\d{1,2})月(\d{1,2})日/)
         if (match) {
           const birthday = `${match[1]}-${match[2].padStart(2, '0')}-${match[3].padStart(2, '0')}`
@@ -76,7 +76,7 @@ export default function HistoryDetailPage() {
           }).then((res: any) => {
             const data = res?.data
             if (data?.code === 200 && data?.data?.fullText) {
-              setFullText(data.data.fullText)
+              updateRecordById(record.id, { fullText: data.data.fullText })
             }
           }).catch(() => {})
         }
@@ -98,7 +98,7 @@ export default function HistoryDetailPage() {
           setUnlocked(true)
           setIsMember(true)
           // 如果历史记录没有 fullText，重新获取
-          if (!record?.result?.fullText && record?.input_data) {
+          if (!record?.fullText && record?.input_data) {
             const match = record.input_data.match(/(\d{4})年(\d{1,2})月(\d{1,2})日/)
             if (match) {
               const birthday = `${match[1]}-${match[2].padStart(2, '0')}-${match[3].padStart(2, '0')}`
@@ -109,7 +109,7 @@ export default function HistoryDetailPage() {
               }).then((res2: any) => {
                 const data = res2?.data
                 if (data?.code === 200 && data?.data?.fullText) {
-                  setFullText(data.data.fullText)
+                  updateRecordById(record.id, { fullText: data.data.fullText })
                 }
               }).catch(() => {})
             }
