@@ -479,7 +479,7 @@ export default function Index() {
       setInputType('birthday')
       setShowResult(true)
       finishProgress()
-      saveHistory('birthday', `${y}年${m}月${d}日`, r, false, Taro.getStorageSync('isTestMember') ? 'member' : 'free')
+      saveHistory('birthday', `${y}年${m}月${d}日`, r, false, (isMember || Taro.getStorageSync('isTestMember')) ? 'member' : 'free')
     }, 800)
   }, [year, month, day, gender, startProgress, finishProgress, saveHistory])
 
@@ -495,7 +495,7 @@ export default function Index() {
       setInputType('phone')
       setShowResult(true)
       finishProgress()
-      saveHistory('phone', phoneDigit, r, false, Taro.getStorageSync('isTestMember') ? 'member' : 'free')
+      saveHistory('phone', phoneDigit, r, false, (isMember || Taro.getStorageSync('isTestMember')) ? 'member' : 'free')
     }, 800)
   }, [phoneDigit, phoneGender, startProgress, finishProgress, saveHistory])
 
@@ -515,7 +515,7 @@ export default function Index() {
       setInputType('name')
       setShowResult(true)
       finishProgress()
-      saveHistory('name', trimmed, r, false, Taro.getStorageSync('isTestMember') ? 'member' : 'free')
+      saveHistory('name', trimmed, r, false, (isMember || Taro.getStorageSync('isTestMember')) ? 'member' : 'free')
     }, 800)
   }, [nameInput, nameGender, startProgress, finishProgress, saveHistory])
 
@@ -533,7 +533,7 @@ export default function Index() {
       setInputType('education')
       setShowResult(true)
       finishProgress()
-      saveHistory('education', `${y}年${m}月${d}日 ${eduGender}`, r, false, 'free')
+      saveHistory('education', `${y}年${m}月${d}日 ${eduGender}`, r, false, (isMember || Taro.getStorageSync('isTestMember')) ? 'member' : 'free')
     }, 800)
   }, [eduYear, eduMonth, eduDay, eduGender, startProgress, finishProgress, saveHistory])
 
