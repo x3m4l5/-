@@ -30,11 +30,11 @@ import { Clock, ArrowLeft, Share } from 'lucide-react-taro'
 type GridMode = 'grid' | 'birthday' | 'phone' | 'name' | 'education'
 type InputType = 'birthday' | 'phone' | 'name' | 'education'
 
-const GRID_ITEMS = [
+// 底部3列免费功能
+const FREE_FEATURES = [
   { mode: 'birthday' as GridMode, emoji: '📅', label: '数理盘', desc: '输入阳历生日\n解读性格底色', color: '#FF8C6B' },
   { mode: 'phone' as GridMode, emoji: '📱', label: '手机号后四位', desc: '手机号里的\n隐藏特质', color: '#5B9BD5' },
   { mode: 'name' as GridMode, emoji: '✏️', label: '姓名解读', desc: '姓名背后的\n隐藏信息', color: '#9B7ED8' },
-  { mode: 'education' as GridMode, emoji: '📚', label: '文影专属成长方案', desc: '因材施教\n发现孩子天赋', color: '#6BC78F' },
 ]
 
 export default function Index() {
@@ -636,17 +636,38 @@ export default function Index() {
               </Text>
             </View>
 
-            {/* 4列功能宫格 */}
+            {/* 主推大卡片 - 文影专属成长方案 */}
+            <View
+              className='flex flex-row items-center p-4 rounded-2xl mb-3 active:opacity-80'
+              style={{ backgroundColor: '#6BC78F', transition: 'transform 0.2s' }}
+              onClick={() => {
+                if (shouldShow('edu_intro_dismissed')) {
+                  setShowEduIntroModal(true)
+                }
+                setGridMode('education')
+              }}
+            >
+              <View className='flex items-center justify-center w-16 h-16 rounded-full bg-white bg-opacity-30 mr-4'>
+                <Text className='text-3xl'>📚</Text>
+              </View>
+              <View className='flex-1'>
+                <Text className='block text-xl font-bold text-white mb-1'>文影专属成长方案</Text>
+                <Text className='block text-sm text-white text-opacity-90'>因材施教，发现孩子天赋</Text>
+                <Text className='block text-xs text-white text-opacity-70 mt-1'>会员专享 · 查看专属解读方案</Text>
+              </View>
+              <View className='flex items-center'>
+                <Text className='text-white text-opacity-80'>→</Text>
+              </View>
+            </View>
+
+            {/* 3列免费功能宫格 */}
             <View className='flex justify-between gap-2'>
-              {GRID_ITEMS.map((item) => (
+              {FREE_FEATURES.map((item) => (
                 <View
                   key={item.mode}
                   className='flex-1 flex flex-col items-center active:opacity-80'
                   style={{ transition: 'transform 0.2s' }}
                   onClick={() => {
-                    if (item.mode === 'education' && shouldShow('edu_intro_dismissed')) {
-                      setShowEduIntroModal(true)
-                    }
                     setGridMode(item.mode)
                   }}
                 >
