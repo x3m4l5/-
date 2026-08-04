@@ -48,12 +48,12 @@ export default function HistoryDetailPage() {
   // 消耗解锁状态
   const [unlocked, setUnlocked] = useState(() => {
     // 如果记录已有完整解读且已付费，则直接解锁
-    return record?.isPaid && record?.result?.fullText ? true : false
+    return record?.isPaid && record?.fullText ? true : false
   })
   const [quota, setQuota] = useState(0)
   const [isMember, setIsMember] = useState(false)
   const [consuming, setConsuming] = useState(false)
-  const [fullText, setFullText] = useState(() => record?.result?.fullText || '')
+  const [fullText, setFullText] = useState(() => record?.fullText || '')
 
   // 查询权益状态
   useEffect(() => {
@@ -552,20 +552,20 @@ export default function HistoryDetailPage() {
 
         <ScrollView scrollY ref={scrollRef} style={{ height: 'calc(100vh - 44px)' }}>
           <View className="px-5 py-5">
-            {/* 板块1：数理盘 - 仅内部模式 */}
-            {isInternal && <DigitalDisk
+            {/* 板块1：数理盘 - 会员或已消耗次数显示 */}
+            {(isMember || unlocked) && <DigitalDisk
               a={A} b={B} c={C} d={D}
               inputLabels={isBirthday ? { a: '日期', b: '月份', c: '世纪', d: '年代' } : undefined}
               onCodeClick={(code: string) => {
                 const idx = codes.indexOf(code)
                 if (idx >= 0 && codeRefs.current[idx]) {
-                  codeRefs.current[idx]?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+                  codeRefs.current[idx]?.scrollIntoView({ top: 0, duration: 300 })
                 }
               }}
             />}
 
-            {/* 板块2：12组联合码 - 仅内部模式 */}
-            {isInternal && renderResultCard('12组联合码', (
+            {/* 板块2：12组联合码 - 主结果，所有用户可见（原始码数字不显示） */}
+            {renderResultCard('12组联合码', (
               <View>
                 {codes.map((code: string, idx: number) => {
                   const isSpecial = isBirthday && isSpecialUnionCode(code)
@@ -577,17 +577,20 @@ export default function HistoryDetailPage() {
                   return (
                     <View key={idx} ref={(el) => { codeRefs.current[idx] = el }} className="mb-4 pb-4 border-b last:border-b-0 last:mb-0 last:pb-0" style={{ borderColor: '#F5F5F5' }}>
                       <View className="flex items-center gap-2 mb-2 flex-wrap">
-                        <Text className="block text-base font-bold text-[#8B7355]">{code}</Text>
                         <Badge className="text-xs" style={{ backgroundColor: '#F5F5F5', color: '#999' }}>
                           <Text className="text-xs" style={{ color: '#999' }}>{kbLabel}</Text>
                         </Badge>
-                        <Badge className="text-xs" style={{ backgroundColor: '#F0EBF5', color: '#9B7ED8' }}>
-                          <Text className="text-xs" style={{ color: '#9B7ED8' }}>{shiShen}</Text>
-                        </Badge>
-                        {bloodLabel && (
-                          <Badge className="text-xs" style={{ backgroundColor: '#E8F5EE', color: '#6BC78F' }}>
-                            <Text className="text-xs" style={{ color: '#6BC78F' }}>→ {bloodLabel}</Text>
-                          </Badge>
+                        {isInternal && (
+                          <>
+                            <Badge className="text-xs" style={{ backgroundColor: '#F0EBF5', color: '#9B7ED8' }}>
+                              <Text className="text-xs" style={{ color: '#9B7ED8' }}>{shiShen}</Text>
+                            </Badge>
+                            {bloodLabel && (
+                              <Badge className="text-xs" style={{ backgroundColor: '#E8F5EE', color: '#6BC78F' }}>
+                                <Text className="text-xs" style={{ color: '#6BC78F' }}>→ {bloodLabel}</Text>
+                              </Badge>
+                            )}
+                          </>
                         )}
                       </View>
                       <Text className="block text-sm text-[#666] leading-relaxed">{interpretation}</Text>

@@ -17,6 +17,8 @@ export interface HistoryRecord {
   cloud_retain_until?: number // 云留存截止时间戳（created_at + 365天）
   // 付费全文
   fullText?: string
+  // 访问来源标签
+  accessType?: 'member' | 'consumed' | 'free'
 }
 
 const HISTORY_KEY = 'numerology_history_v3'

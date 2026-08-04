@@ -461,7 +461,7 @@ export default function Index() {
   }, [])
 
   const scrollToTop = useCallback(() => {
-    scrollRef.current?.scrollTo?.({ top: 0, behavior: 'smooth' })
+    scrollRef.current?.scrollTo?.({ top: 0, duration: 300 })
   }, [])
 
   // 生日解读
@@ -1123,7 +1123,7 @@ export default function Index() {
                 onCodeClick={(code) => {
                   const idx = codes.indexOf(code)
                   if (idx >= 0 && codeRefs.current[idx]) {
-                    codeRefs.current[idx]?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+                    codeRefs.current[idx]?.scrollIntoView({ top: 0, duration: 300 })
                   }
                 }}
               />

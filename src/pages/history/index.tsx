@@ -4,6 +4,7 @@ import Taro, { useDidShow, useShareAppMessage } from '@tarojs/taro'
 import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog'
+import { Badge } from '@/components/ui/badge'
 import { Clock, Trash2, FileText, Smartphone, User, GraduationCap, Share } from 'lucide-react-taro'
 import { getAllRecords, clearAllRecords, deleteRecord, type HistoryRecord } from '@/utils/history'
 
@@ -207,10 +208,21 @@ export default function HistoryPage() {
                         <Text className="block text-sm font-semibold text-[#1A1A1A]">
                           {getFeatureName(record.feature_type)}
                         </Text>
-                        {record.isPaid && (
-                          <View className="px-2 py-0.5 rounded-full bg-[#FF8C6B]">
-                            <Text className="text-xs text-white">付费</Text>
-                          </View>
+                        {/* 访问来源标签：member-会员 | consumed-已消耗 | free-免费（无标签或显示免费） */}
+                        {record.accessType === 'member' && (
+                          <Badge className="bg-[#8b5cf6] text-white text-xs px-2 py-0.5 rounded-full">
+                            会员
+                          </Badge>
+                        )}
+                        {record.accessType === 'consumed' && (
+                          <Badge className="bg-[#FF8C6B] text-white text-xs px-2 py-0.5 rounded-full">
+                            已消耗
+                          </Badge>
+                        )}
+                        {record.accessType === 'free' && (
+                          <Badge className="bg-[#10b981] text-white text-xs px-2 py-0.5 rounded-full">
+                            免费
+                          </Badge>
                         )}
                       </View>
                       <Text className="block text-sm text-[#666] truncate">
