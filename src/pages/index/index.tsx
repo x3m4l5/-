@@ -1115,8 +1115,8 @@ export default function Index() {
         {renderNavBar(titleMap[inputType] || '解读结果', true, true)}
         <ScrollView scrollY ref={scrollRef} onScroll={handleScroll} style={{ height: 'calc(100vh - 44px)' }}>
           <View className='px-5 py-5'>
-            {/* 数理盘 - 仅内部模式显示 */}
-            {isInternal && (
+            {/* 数理盘 - 会员或已消耗次数显示 */}
+            {(isMember || eduUnlocked) && (
               <DigitalDisk
                 a={A} b={B} c={C} d={D}
                 inputLabels={isBirthday ? { a: '日期', b: '月份', c: '世纪', d: '年代' } : undefined}

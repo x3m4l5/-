@@ -7,6 +7,7 @@ import {
   ChevronRight,
   CreditCard,
   Headphones,
+  History,
   Info,
   ShieldCheck,
   FileText,
@@ -28,6 +29,7 @@ export default function ProfilePage() {
   const [openId, setOpenId] = useState('')
   const [quota, setQuota] = useState(0)
   const [isMember, setIsMember] = useState(false)
+  const [isTestMember, setIsTestMember] = useState(false)
   const aboutClickCount = useRef(0)
   const aboutClickTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
@@ -76,8 +78,35 @@ export default function ProfilePage() {
       setOpenId(getOpenid() || 'test-user')
       setQuota(localQuota || 999)
       setIsMember(true)
+      setIsTestMember(true)
+    } else {
+      setIsTestMember(false)
     }
   })
+
+  // 清空测试会员状态（仅清除本地，不影响真实会员）
+  const handleClearTestMember = () => {
+    Taro.showModal({
+      title: '清空测试会员状态',
+      content: '此操作仅清除本机的测试会员状态，真实会员额度不受影响。确定要清空吗？',
+      confirmText: '确定清空',
+      cancelText: '取消',
+      success: (res) => {
+        if (res.confirm) {
+          // 仅清除本地存储
+          Taro.removeStorageSync('isTestMember')
+          Taro.removeStorageSync('testMemberQuota')
+          setIsTestMember(false)
+          setQuota(0)
+          setIsMember(false)
+          Taro.showToast({
+            title: '已清空测试会员状态',
+            icon: 'success',
+          })
+        }
+      },
+    })
+  }
 
   // 内部密码验证（简化版：使用 prompt 替代）
   const handleInternalVerify = async () => {
@@ -120,14 +149,27 @@ export default function ProfilePage() {
       icon: <CreditCard size={20} color="#8B7355" />,
       label: isMember ? '会员状态' : '剩余解读次数',
       onClick: () => {},
-      extra: isMember ? '不限次解读' : `${quota} 次`,
+      extra: isTestMember 
+        ? `测试会员 ${quota} 次` 
+        : (isMember ? '不限次解读' : `${quota} 次`),
     }] : []),
+    // 清空测试会员状态按钮（仅测试会员显示）
+    ...(isTestMember ? [{
+      icon: <ShieldCheck size={20} color="#FF6B6B" />,
+      label: '清空测试会员状态',
+      onClick: handleClearTestMember,
+      extra: '仅清除本地，不影响真实会员',
+    }] : []),
+    // 历史记录同步状态（会员显示"云端同步中/已完成"，非会员显示"本地存储"）
     {
-      icon: <CreditCard size={20} color="#8B7355" />,
-      label: '付费记录',
+      icon: <History size={20} color="#8B7355" />,
+      label: '历史记录',
       onClick: () => {
         Taro.switchTab({ url: '/pages/history/index' })
       },
+      extra: isTestMember 
+        ? '测试状态' 
+        : (isMember ? '云端已同步' : '本地存储'),
     },
     {
       icon: <Headphones size={20} color="#8B7355" />,
@@ -215,20 +257,28 @@ export default function ProfilePage() {
       {/* 开通会员按钮 */}
       <View className='px-5 mt-4'>
         <View
-          className='flex items-center justify-between px-5 py-4 rounded-2xl active:opacity-80'
+          className={`flex items-center justify-between px-5 py-4 rounded-2xl ${isTestMember ? 'opacity-50' : 'active:opacity-80'}`}
           style={{
             background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
           }}
           onClick={() => {
+            if (isTestMember) {
+              Taro.showToast({ title: '测试会员状态无法支付', icon: 'none' })
+              return
+            }
             Taro.navigateTo({ url: '/pages/payment/index' })
           }}
         >
           <View className='flex items-center gap-3'>
             <CreditCard size={20} color="#FFFFFF" />
-            <Text className='block text-sm font-bold text-white'>开通会员</Text>
+            <Text className='block text-sm font-bold text-white'>
+              {isTestMember ? '测试会员中' : '开通会员'}
+            </Text>
           </View>
           <View className='flex items-center gap-2'>
-            <Text className='block text-xs text-white/80'>解锁完整功能</Text>
+            <Text className='block text-xs text-white/80'>
+              {isTestMember ? '请先清空测试状态' : '解锁完整功能'}
+            </Text>
             <ChevronRight size={16} color="#FFFFFF" />
           </View>
         </View>

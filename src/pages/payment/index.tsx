@@ -84,6 +84,13 @@ export default function PaymentPage() {
 
   // 发起支付
   const handlePay = async (productType: string) => {
+    // 检查测试会员状态
+    const isTestMember = Taro.getStorageSync('isTestMember')
+    if (isTestMember) {
+      Taro.showToast({ title: '测试会员状态无法支付', icon: 'none' })
+      return
+    }
+
     setLoading(true)
     setSelectedProduct(productType)
 
