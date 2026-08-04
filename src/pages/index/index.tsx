@@ -6,7 +6,7 @@ import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { saveRecord, getAllRecords, updateRecordById } from '@/utils/history'
-import { getPaidKnowledge, formatKnowledgeForDisplay } from '@/utils/paid-knowledge'
+import { getPaidKnowledge } from '@/utils/paid-knowledge'
 import { saveHistory as saveHistoryToCloud } from '@/utils/cloud'
 import { isPrivacyAgreed, agreePrivacy } from '@/utils/privacy'
 import { Network } from '@/network'
@@ -931,7 +931,7 @@ export default function Index() {
     const eduInterpretation = eduKnowledge[efgCode] || null
     // 获取付费知识库内容（会员时显示完整解读）
     const paidKnowledge = getPaidKnowledge(efgCode)
-    const paidKnowledgeText = paidKnowledge ? formatKnowledgeForDisplay(paidKnowledge.fullText) : ''
+    const paidKnowledgeText = paidKnowledge?.fullText || ''
 
     return (
       <View style={{ backgroundColor: '#F8F6F0' }}>
