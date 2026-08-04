@@ -119,6 +119,29 @@ export default function HistoryDetailPage() {
     }).catch(() => {})
   }, [])
 
+  // 刷新完整内容
+  const refreshFullText = useCallback(() => {
+    if (!record?.input_data) return
+    
+    const match = record.input_data.match(/(\d{4})年(\d{1,2})月(\d{1,2})日/)
+    if (!match) return
+    
+    const birthday = `${match[1]}-${match[2].padStart(2, '0')}-${match[3].padStart(2, '0')}`
+    setFullText('') // 清空显示加载中
+    Network.containerRequest({
+      url: '/api/interpretation/consume',
+      method: 'POST',
+      data: { birthday },
+    }).then((res: any) => {
+      const data = res?.data
+      if (data?.code === 200 && data?.data?.fullText) {
+        setFullText(data.data.fullText)
+      }
+    }).catch(() => {
+      setFullText('加载失败，请重试')
+    })
+  }, [record])
+
   // 消耗解锁
   const handleConsume = useCallback(async () => {
     if (!record) return
@@ -369,11 +392,25 @@ export default function HistoryDetailPage() {
             )}
 
             {/* 解锁后展示完整方案 */}
-            {unlocked && fullText && (
+            {unlocked && (
               <Card className="shadow-sm mb-4" style={{ borderRadius: '16px', boxShadow: '0 2px 12px rgba(0,0,0,0.06)' }}>
                 <CardContent className="p-5">
-                  <Text className="block text-lg font-bold text-[#8B7355] mb-3">完整方案解读</Text>
-                  <Text className="block text-sm text-[#333] leading-relaxed whitespace-pre-wrap">{fullText}</Text>
+                  <View className="flex justify-between items-center mb-3">
+                    <Text className="block text-lg font-bold text-[#8B7355]">完整方案解读</Text>
+                    <Button
+                      size="sm"
+                      className="px-3 py-1"
+                      style={{ backgroundColor: '#f0f0f0', color: '#666', borderRadius: '8px', minHeight: '28px' }}
+                      onClick={() => refreshFullText()}
+                    >
+                      <Text className="text-xs">刷新</Text>
+                    </Button>
+                  </View>
+                  {fullText ? (
+                    <Text className="block text-sm text-[#333] leading-relaxed whitespace-pre-wrap">{fullText}</Text>
+                  ) : (
+                    <Text className="block text-sm text-[#999]">加载中...</Text>
+                  )}
                 </CardContent>
               </Card>
             )}
