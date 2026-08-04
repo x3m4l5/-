@@ -258,20 +258,24 @@ export default function HistoryDetailPage() {
                 {/* 性别 */}
                 <View className="flex items-start">
                   <Text className="block text-sm text-[#999] w-20 shrink-0">性别</Text>
-                  <Text className="block text-sm text-[#1A1A1A]">{(result.gender || 'male') === 'male' ? '男' : '女'}</Text>
+                  <Text className="block text-sm text-[#1A1A1A]">
+                    {(record?.input_data?.includes('女') ? 'female' : (result.gender || 'male')) === 'female' ? '女' : '男'}
+                  </Text>
                 </View>
               </CardContent>
             </Card>
 
-            {/* 数字盘 */}
-            <Card className="shadow-sm mb-4" style={{ borderRadius: '16px', boxShadow: '0 2px 12px rgba(0,0,0,0.06)' }}>
-              <CardContent className="p-5">
-                <Text className="block text-lg font-bold text-[#8B7355] mb-3">数字能量盘</Text>
-                <DigitalDisk
-                  a={result.A} b={result.B} c={result.C} d={result.D}
-                />
-              </CardContent>
-            </Card>
+            {/* 数字盘 - 仅会员或已解锁显示 */}
+            {(isMember || unlocked) && (
+              <Card className="shadow-sm mb-4" style={{ borderRadius: '16px', boxShadow: '0 2px 12px rgba(0,0,0,0.06)' }}>
+                <CardContent className="p-5">
+                  <Text className="block text-lg font-bold text-[#8B7355] mb-3">数字能量盘</Text>
+                  <DigitalDisk
+                    a={result.A} b={result.B} c={result.C} d={result.D}
+                  />
+                </CardContent>
+              </Card>
+            )}
 
             {/* 81组联合码解读 - 儿童成长版 */}
             <Card className="shadow-sm mb-4" style={{ borderRadius: '16px', boxShadow: '0 2px 12px rgba(0,0,0,0.06)' }}>

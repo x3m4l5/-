@@ -532,7 +532,7 @@ export default function Index() {
       setInputType('education')
       setShowResult(true)
       finishProgress()
-      saveHistory('education', `${y}年${m}月${d}日`, r, false)
+      saveHistory('education', `${y}年${m}月${d}日 ${eduGender}`, r, false)
     }, 800)
   }, [eduYear, eduMonth, eduDay, eduGender, startProgress, finishProgress, saveHistory])
 
