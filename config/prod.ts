@@ -4,10 +4,11 @@ export default {
   env: {
     NODE_ENV: '"production"',
   },
-  defineConstants: {},
-  copy: {
-    patterns: [],
-    options: {},
+  defineConstants: {
+    DEV_INTERNAL_PWD: JSON.stringify(''),
+    DEV_TEST_MEMBER_PWD: JSON.stringify(''),
   },
+  patterns: [],
+  options: {},
   outputRoot: 'dist',
 } satisfies UserConfigExport

@@ -3,6 +3,7 @@ import Taro, { useDidShow, eventCenter } from '@tarojs/taro'
 import { View, Text, Input } from '@tarojs/components'
 import { Button } from '@/components/ui/button'
 import { Network } from '@/network'
+import { DEV_TEST_PASSWORD, DEV_INTERNAL_PASSWORD } from '@/config/dev'
 import './index.css'
 
 export default function InternalPage() {
@@ -21,9 +22,9 @@ export default function InternalPage() {
       return
     }
 
-    // ========== 临时测试密码：273456 ==========
-    // 用途：测试会员身份（正式部署时删除此段代码）
-    if (pwd.trim() === '273456') {
+    // ========== 测试密码 ==========
+    // DEV_TEST_PASSWORD 在生产环境为空，验证自动失败
+    if (DEV_TEST_PASSWORD && pwd.trim() === DEV_TEST_PASSWORD) {
       Taro.setStorageSync('isTestMember', '1')
       Taro.setStorageSync('testMemberQuota', 999)
       Taro.showToast({
@@ -63,9 +64,8 @@ export default function InternalPage() {
           Taro.navigateBack()
         }, 1500)
       } else {
-        // 后端验证失败，本地兜底检查
-        const localPwd = Taro.getStorageSync('internalPwd') || 'wenying2026'
-        if (pwd.trim() === localPwd) {
+        // 后端验证失败，本地兜底检查（仅开发模式生效）
+        if (pwd.trim() === DEV_INTERNAL_PASSWORD) {
           Taro.setStorageSync('isInternal', true)
           Taro.showToast({
             title: '已切换内部视图',
@@ -81,9 +81,8 @@ export default function InternalPage() {
       }
     } catch (err) {
       console.error('[Internal] verify error:', err)
-      // 后端验证失败，本地兜底检查
-      const localPwd = Taro.getStorageSync('internalPwd') || 'wenying2026'
-      if (pwd.trim() === localPwd) {
+      // 后端验证失败，本地兜底检查（仅开发模式生效）
+      if (pwd.trim() === DEV_INTERNAL_PASSWORD) {
         Taro.setStorageSync('isInternal', true)
         Taro.showToast({
           title: '已切换内部视图',
