@@ -35,6 +35,18 @@ export default function ProfilePage() {
     // 检查登录状态
     const checkLoginStatus = () => {
       const cachedOpenId = getOpenid()
+      
+      // 优先检查本地测试会员状态
+      const localTestMember = Taro.getStorageSync('isTestMember')
+      const localQuota = Taro.getStorageSync('testMemberQuota')
+      if (localTestMember) {
+        setIsLoggedIn(true)
+        setOpenId(cachedOpenId || 'test-user')
+        setQuota(localQuota || 999)
+        setIsMember(true)
+        return
+      }
+      
       if (cachedOpenId) {
         setIsLoggedIn(true)
         setOpenId(cachedOpenId)
