@@ -63,6 +63,23 @@ export default function HistoryDetailPage() {
       setQuota(999)
       setIsMember(true)
       setUnlocked(true)
+      // 测试会员：如果历史记录没有 fullText，重新获取
+      if (!record?.result?.fullText && record?.input_data) {
+        const match = record.input_data.match(/(\d{4})年(\d{1,2})月(\d{1,2})日/)
+        if (match) {
+          const birthday = `${match[1]}-${match[2].padStart(2, '0')}-${match[3].padStart(2, '0')}`
+          Network.containerRequest({
+            url: '/api/interpretation/consume',
+            method: 'POST',
+            data: { birthday },
+          }).then((res: any) => {
+            const data = res?.data
+            if (data?.code === 200 && data?.data?.fullText) {
+              setFullText(data.data.fullText)
+            }
+          }).catch(() => {})
+        }
+      }
       return
     }
     // ========== 测试会员检查结束 ==========
@@ -75,9 +92,27 @@ export default function HistoryDetailPage() {
       if (resData?.code === 200) {
         setQuota(resData.data?.singleQuota || 0)
         setIsMember(resData.data?.isActive || false)
-        // 如果是会员，直接解锁付费内容
+        // 如果是会员且历史记录没有完整内容，重新获取
         if (resData.data?.isActive) {
           setUnlocked(true)
+          setIsMember(true)
+          // 如果历史记录没有 fullText，重新获取
+          if (!record?.result?.fullText && record?.input_data) {
+            const match = record.input_data.match(/(\d{4})年(\d{1,2})月(\d{1,2})日/)
+            if (match) {
+              const birthday = `${match[1]}-${match[2].padStart(2, '0')}-${match[3].padStart(2, '0')}`
+              Network.containerRequest({
+                url: '/api/interpretation/consume',
+                method: 'POST',
+                data: { birthday },
+              }).then((res2: any) => {
+                const data = res2?.data
+                if (data?.code === 200 && data?.data?.fullText) {
+                  setFullText(data.data.fullText)
+                }
+              }).catch(() => {})
+            }
+          }
         }
       }
     }).catch(() => {})
