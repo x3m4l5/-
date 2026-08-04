@@ -102,6 +102,25 @@ export default function HistoryDetailPage() {
       }).catch(() => {});
   }, [])
 
+  // 稿P：已解锁记录若 fullText 缺失，从本地付费库实时补全（不限测试会员）
+  // 覆盖：过期真会员翻稿N之前老记录 / 纯非会员态查看已授权记录
+  useEffect(() => {
+    if (!unlocked) return
+    if (record?.fullText) {
+      setFullText(record.fullText)
+      return
+    }
+    if (record?.result) {
+      const { E = 0, F = 0, G = 0 } = record.result
+      const efgCode = `${E}${F}${G}`
+      const paid = getPaidKnowledge(efgCode)
+      if (paid?.fullText) {
+        updateRecordById(record.id, { fullText: paid.fullText, isPaid: true })
+        setFullText(paid.fullText)
+      }
+    }
+  }, [unlocked])
+
   // 消耗解锁
   const handleConsume = useCallback(async () => {
     if (!record) return
