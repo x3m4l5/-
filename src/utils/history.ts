@@ -123,6 +123,86 @@ export function deleteRecord(id: string): boolean {
   }
 }
 
+// ===== 稿Q：筛选 / 分组 / 标签 / 搜索 / 排序 / 统计 =====
+
+export function getEffAccess(record: HistoryRecord): 'member' | 'consumed' | 'free' {
+  if (record.accessType) return record.accessType
+  return record.feature_type === 'education' ? 'member' : 'free'
+}
+
+export function getPaidTierLabel(tier?: 'single' | 'monthly' | 'yearly'): string {
+  switch (tier) {
+    case 'single': return '单码'
+    case 'monthly': return '包月'
+    case 'yearly': return '包年'
+    default: return ''
+  }
+}
+
+export function filterRecords(
+  records: HistoryRecord[],
+  opts: { featureType?: FeatureType | 'all'; accessType?: 'member' | 'consumed' | 'free' | 'all' }
+): HistoryRecord[] {
+  return records.filter(r => {
+    if (opts.featureType && opts.featureType !== 'all' && r.feature_type !== opts.featureType) return false
+    if (opts.accessType && opts.accessType !== 'all' && getEffAccess(r) !== opts.accessType) return false
+    return true
+  })
+}
+
+export function groupRecordsByTime(records: HistoryRecord[]): { label: string; records: HistoryRecord[] }[] {
+  const now = Date.now()
+  const DAY = 86400000
+  const today: HistoryRecord[] = []
+  const week: HistoryRecord[] = []
+  const older: HistoryRecord[] = []
+  for (const r of records) {
+    const diff = now - r.timestamp
+    if (diff < DAY) today.push(r)
+    else if (diff < 7 * DAY) week.push(r)
+    else older.push(r)
+  }
+  return [
+    { label: '今天', records: today },
+    { label: '近7天', records: week },
+    { label: '更早', records: older },
+  ].filter(g => g.records.length > 0)
+}
+
+export function searchRecords(records: HistoryRecord[], q: string): HistoryRecord[] {
+  const kw = q.trim().toLowerCase()
+  if (!kw) return records
+  return records.filter(r =>
+    (r.input_data || '').toLowerCase().includes(kw) ||
+    (r.result_summary || '').toLowerCase().includes(kw)
+  )
+}
+
+export function sortRecords(records: HistoryRecord[], order: 'desc' | 'asc' = 'desc'): HistoryRecord[] {
+  const copy = [...records]
+  copy.sort((a, b) => order === 'desc' ? b.timestamp - a.timestamp : a.timestamp - b.timestamp)
+  return copy
+}
+
+export interface HistoryStats {
+  total: number
+  birthday: number
+  phone: number
+  name: number
+  education: number
+}
+
+export function getStats(records: HistoryRecord[]): HistoryStats {
+  const s: HistoryStats = { total: records.length, birthday: 0, phone: 0, name: 0, education: 0 }
+  for (const r of records) {
+    if (r.feature_type === 'birthday') s.birthday++
+    else if (r.feature_type === 'phone') s.phone++
+    else if (r.feature_type === 'name') s.name++
+    else if (r.feature_type === 'education') s.education++
+  }
+  return s
+}
+
 export function deleteRecords(ids: string[]): boolean {
   try {
     const records = getAllRecords()
