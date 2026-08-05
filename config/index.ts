@@ -117,7 +117,12 @@ export default defineConfig<'vite'>(async (merge, _env) => {
           config(config) {
             // 通过 postcss 配置注册 tailwindcss 插件
             if (typeof config.css?.postcss === 'object') {
-              config.css?.postcss.plugins?.unshift(tailwindcss());
+              const plugins = config.css?.postcss.plugins || [];
+              // 注册 postcss-fix-initial 插件（修复 TailwindCSS v4 :initial 兼容性）
+              const fixInitialPlugin = require('./postcss-fix-initial');
+              plugins.unshift(tailwindcss());
+              plugins.push(fixInitialPlugin);
+              config.css.postcss.plugins = plugins;
             }
           },
         },
@@ -146,6 +151,19 @@ export default defineConfig<'vite'>(async (merge, _env) => {
               UnifiedViteWeappTailwindcssPlugin({
                 rem2rpx: true,
                 cssEntries: [path.resolve(__dirname, '../src/app.css')],
+                closeBundle() {
+                  // 修复 TailwindCSS v4 :initial 兼容性（微信小程序不支持）
+                  const wxssFiles = ['common.wxss', 'app-origin.wxss'];
+                  wxssFiles.forEach(file => {
+                    const filePath = path.resolve(outputRoot, file);
+                    if (fs.existsSync(filePath)) {
+                      let content = fs.readFileSync(filePath, 'utf-8');
+                      content = content.replace(/:initial/g, ':0');
+                      fs.writeFileSync(filePath, content);
+                      console.log(`[TailwindCSS] Fixed :initial in ${file}`);
+                    }
+                  });
+                },
               }),
             ]),
         ...(process.env.TARO_ENV === 'tt'
@@ -173,6 +191,8 @@ export default defineConfig<'vite'>(async (merge, _env) => {
             generateScopedName: '[name]__[local]___[hash:base64:5]',
           },
         },
+        // 新增：修复 TailwindCSS v4 initial 兼容性（微信小程序不支持 :initial 关键字）
+        'postcss-fix-initial': { enable: true },
       },
     },
     h5: {
