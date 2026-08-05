@@ -10,5 +10,5 @@ export default {
   },
   patterns: [],
   options: {},
-  outputRoot: 'dist',
+  outputRoot: process.env.TARO_ENV === 'h5' ? 'dist-h5' : 'dist-weapp',
 } satisfies UserConfigExport
