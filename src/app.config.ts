@@ -1,4 +1,6 @@
 export default defineAppConfig({
+  // 微信官方隐私授权接口（开发者工具内触发隐私弹窗检测）
+  __usePrivacyCheck__: true,
   pages: [
     'pages/index/index',
     'pages/history/index',

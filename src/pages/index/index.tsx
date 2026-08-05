@@ -1,6 +1,8 @@
 import { useState, useRef, useCallback, useEffect } from 'react'
 import { View, Text, ScrollView, Button as TaroButton } from '@tarojs/components'
 import Taro, { useDidShow, useShareAppMessage, useRouter, eventCenter } from '@tarojs/taro'
+// @ts-ignore
+declare const wx: any
 import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
@@ -362,15 +364,40 @@ export default function Index() {
   // 状态栏高度
   const [statusBarHeight, setStatusBarHeight] = useState(20)
 
-  // 每次打开小程序检查隐私协议
+  // 每次打开小程序检查隐私协议（接入微信官方隐私授权接口）
   useDidShow(() => {
-    if (!isPrivacyAgreed()) {
-      setShowPrivacyModal(true)
-    } else {
-      setShowPrivacyModal(false)
-      if (shouldShow('app_intro_dismissed')) {
-        setShowIntroModal(true)
+    const checkPrivacy = () => {
+      if (!isPrivacyAgreed()) {
+        setShowPrivacyModal(true)
+      } else {
+        setShowPrivacyModal(false)
+        if (shouldShow('app_intro_dismissed')) {
+          setShowIntroModal(true)
+        }
       }
+    }
+
+    // 微信官方隐私接口：检查是否需要授权
+    if (typeof wx !== 'undefined' && wx.getPrivacySetting) {
+      wx.getPrivacySetting({
+        success: (res: { needAuthorization: boolean }) => {
+          if (res.needAuthorization || !isPrivacyAgreed()) {
+            setShowPrivacyModal(true)
+          } else {
+            setShowPrivacyModal(false)
+            if (shouldShow('app_intro_dismissed')) {
+              setShowIntroModal(true)
+            }
+          }
+        },
+        fail: () => {
+          // 兜底：按本地记录判断
+          checkPrivacy()
+        }
+      })
+    } else {
+      // 非微信环境或接口不存在，按本地记录判断
+      checkPrivacy()
     }
   })
 
@@ -1443,17 +1470,18 @@ export default function Index() {
               >
                 不同意
               </Button>
-              <Button
+              <TaroButton
                 className='flex-1 text-white font-bold rounded-3xl'
                 style={{ backgroundColor: '#8B7355' }}
-                onClick={() => {
+                openType='agreePrivacyAuthorization'
+                onAgreePrivacyAuthorization={() => {
                   agreePrivacy()
                   setShowPrivacyModal(false)
                   setShowIntroModal(true)
                 }}
               >
                 同意
-              </Button>
+              </TaroButton>
             </View>
           </View>
         </View>
