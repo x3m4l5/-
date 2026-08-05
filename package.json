@@ -8,7 +8,7 @@
     "build:pack": "pnpm exec concurrently --kill-others-on-fail --kill-signal SIGKILL -n weapp,tt -c yellow,cyan \"pnpm build:weapp\" \"pnpm build:tt\"",
     "build:server": "pnpm --filter server build",
     "build:tt": "taro build --type tt",
-    "build:weapp": "NODE_ENV=development taro build --type weapp && pnpm exec -- node -e \"const fs=require('fs');['common.wxss','app-origin.wxss','app.wxss'].forEach(f=>{const p='dist-weapp/'+f;if(fs.existsSync(p)){const c=fs.readFileSync(p,'utf-8').replace(/:initial/g,':0');fs.writeFileSync(p,c);console.log('[Fix] :initial -> :0 in',p)}})\"",
+    "build:weapp": "NODE_ENV=development taro build --type weapp && node scripts/fix-weapp-wxss.js",
     "build:web": "taro build --type h5",
     "dev": "pnpm exec concurrently --kill-others --kill-signal SIGKILL -n web,server -c blue,green \"pnpm dev:web\" \"pnpm dev:server\"",
     "dev:server": "pnpm --filter server dev",
