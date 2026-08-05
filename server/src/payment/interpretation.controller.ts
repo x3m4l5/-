@@ -108,37 +108,38 @@ export class InternalController {
   ) {
     const { pwd } = body;
     if (!pwd) {
-      return { code: 400, msg: 'pwd is required', data: { ok: false } };
+      return { code: 400, msg: 'pwd is required', data: { ok: false, type: null } };
     }
 
     try {
-      // 从 config 表读取内部密码
-      const storedPwd = await getConfig('internal_pwd');
+      // 从 config 表读取内部密码和测试会员密码
+      const internalPwd = await getConfig('internal_pwd') || 'wenying2026';
+      const testMemberPwd = await getConfig('test_member_pwd') || '273456';
       
-      if (!storedPwd) {
-        // 首次使用，初始化默认密码
-        const defaultPwd = 'wenying2026';
-        const { setConfig } = await import('./config.repository');
-        await setConfig('internal_pwd', defaultPwd);
-        
-        if (pwd === defaultPwd) {
-          return { code: 200, msg: 'success', data: { ok: true } };
-        }
-        return { code: 200, msg: 'success', data: { ok: false } };
+      // 检查是否是测试会员密码
+      if (pwd === testMemberPwd) {
+        return { code: 200, msg: 'success', data: { ok: true, type: 'test_member' } };
       }
-
-      if (pwd === storedPwd) {
-        return { code: 200, msg: 'success', data: { ok: true } };
+      
+      // 检查是否是内部视图密码
+      if (pwd === internalPwd) {
+        return { code: 200, msg: 'success', data: { ok: true, type: 'internal' } };
       }
-      return { code: 200, msg: 'success', data: { ok: false } };
+      
+      return { code: 200, msg: 'success', data: { ok: false, type: null } };
     } catch (error) {
       // MySQL 不工作时，使用硬编码密码 fallback
       this.logger.warn('[Internal] MySQL unavailable, using hardcoded fallback');
-      const hardcodedPwd = 'wenying2026';
-      if (pwd === hardcodedPwd) {
-        return { code: 200, msg: 'success', data: { ok: true } };
+      const hardcodedInternalPwd = 'wenying2026';
+      const hardcodedTestMemberPwd = '273456';
+      
+      if (pwd === hardcodedTestMemberPwd) {
+        return { code: 200, msg: 'success', data: { ok: true, type: 'test_member' } };
       }
-      return { code: 200, msg: 'success', data: { ok: false } };
+      if (pwd === hardcodedInternalPwd) {
+        return { code: 200, msg: 'success', data: { ok: true, type: 'internal' } };
+      }
+      return { code: 200, msg: 'success', data: { ok: false, type: null } };
     }
   }
 }

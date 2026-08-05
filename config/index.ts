@@ -151,19 +151,6 @@ export default defineConfig<'vite'>(async (merge, _env) => {
               UnifiedViteWeappTailwindcssPlugin({
                 rem2rpx: true,
                 cssEntries: [path.resolve(__dirname, '../src/app.css')],
-                closeBundle() {
-                  // 修复 TailwindCSS v4 :initial 兼容性（微信小程序不支持）
-                  const wxssFiles = ['common.wxss', 'app-origin.wxss'];
-                  wxssFiles.forEach(file => {
-                    const filePath = path.resolve(outputRoot, file);
-                    if (fs.existsSync(filePath)) {
-                      let content = fs.readFileSync(filePath, 'utf-8');
-                      content = content.replace(/:initial/g, ':0');
-                      fs.writeFileSync(filePath, content);
-                      console.log(`[TailwindCSS] Fixed :initial in ${file}`);
-                    }
-                  });
-                },
               }),
             ]),
         ...(process.env.TARO_ENV === 'tt'

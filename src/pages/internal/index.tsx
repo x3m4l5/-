@@ -29,6 +29,8 @@ export default function InternalPage() {
       setError('请输入密码')
       return
     }
+    
+    // dev 模式：优先走本地 defineConstants 快速解锁
     if (DEV_TEST_MEMBER_PWD && pwd.trim() === DEV_TEST_MEMBER_PWD) {
       Taro.setStorageSync('isTestMember', '1')
       Taro.setStorageSync('testMemberQuota', 999)
@@ -37,32 +39,37 @@ export default function InternalPage() {
       setTimeout(() => { Taro.navigateBack() }, 1500)
       return
     }
+    if (DEV_INTERNAL_PWD && pwd.trim() === DEV_INTERNAL_PWD) {
+      Taro.setStorageSync('isInternal', true)
+      setIsInternalNow(true)
+      Taro.showToast({ title: '已切换内部视图', icon: 'success', duration: 1500 })
+      setTimeout(() => { Taro.navigateBack() }, 1500)
+      return
+    }
+    
+    // production 模式：调后端验证（支持测试会员码和内部码）
     setLoading(true)
     setError('')
     try {
       const res = await Network.containerRequest({ url: '/api/internal/verify', method: 'POST', data: { pwd: pwd.trim() } })
       if (res.data?.code === 200 && res.data?.data?.ok) {
-        Taro.setStorageSync('isInternal', true)
-        setIsInternalNow(true)
-        Taro.showToast({ title: '已切换内部视图', icon: 'success', duration: 1500 })
-        setTimeout(() => { Taro.navigateBack() }, 1500)
-      } else if (pwd.trim() === DEV_INTERNAL_PWD) {
-        Taro.setStorageSync('isInternal', true)
-        setIsInternalNow(true)
-        Taro.showToast({ title: '已切换内部视图', icon: 'success', duration: 1500 })
+        const type = res.data.data.type
+        if (type === 'test_member') {
+          Taro.setStorageSync('isTestMember', '1')
+          Taro.setStorageSync('testMemberQuota', 999)
+          Taro.showToast({ title: '已开启测试会员（额度999）', icon: 'success', duration: 1500 })
+          eventCenter.trigger('testMemberActivated')
+        } else if (type === 'internal') {
+          Taro.setStorageSync('isInternal', true)
+          setIsInternalNow(true)
+          Taro.showToast({ title: '已切换内部视图', icon: 'success', duration: 1500 })
+        }
         setTimeout(() => { Taro.navigateBack() }, 1500)
       } else {
         setError('密码错误')
       }
     } catch (err) {
-      if (pwd.trim() === DEV_INTERNAL_PWD) {
-        Taro.setStorageSync('isInternal', true)
-        setIsInternalNow(true)
-        Taro.showToast({ title: '已切换内部视图', icon: 'success', duration: 1500 })
-        setTimeout(() => { Taro.navigateBack() }, 1500)
-      } else {
-        setError('验证失败，请重试')
-      }
+      setError('验证失败，请重试')
     } finally {
       setLoading(false)
     }
@@ -71,8 +78,8 @@ export default function InternalPage() {
   return (
     <View className="internal-page">
       <View className="internal-header">
-        <Text className="internal-title block">内部视图</Text>
-        <Text className="internal-desc block">请输入内部密码以解锁完整视图</Text>
+        <Text className="internal-title block">内部入口</Text>
+        <Text className="internal-desc block">请输入测试会员码或内部密码</Text>
       </View>
 
       {isInternalNow && (
@@ -89,7 +96,7 @@ export default function InternalPage() {
           <Input
             className="internal-input"
             type="text"
-            placeholder="请输入内部密码"
+            placeholder="请输入测试会员码或内部密码"
             value={pwd}
             onInput={(e) => setPwd(e.detail.value)}
             password
