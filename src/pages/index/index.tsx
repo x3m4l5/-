@@ -1509,6 +1509,16 @@ export default function Index() {
 
               <ScrollView scrollY style={{ maxHeight: '50vh' }}>
                 <Text className='block text-sm text-[#666666] leading-relaxed mb-4'>
+文影数理盘以中国传统数理学为基础，结合现代数字分析技术，通过生日、手机号、姓名三大维度解读性格特质与天赋优势。
+
+{'\n\n'}• 输入生日，解读先天性格底色与命运走向
+{'\n\n'}• 输入手机号后四位，洞悉日常行为模式
+{'\n\n'}• 输入姓名，揭示姓名蕴含的隐藏信息
+{'\n\n'}• 文颖专属成长方案，基于成长型数理解读因材施教
+
+{'\n\n'}适用场景：自我探索、亲子教育、职业规划、人际沟通
+
+{'\n\n'}免责声明：本解读仅供参考娱乐，不构成任何人生决策依据。
                 </Text>
               </ScrollView>
             </View>
