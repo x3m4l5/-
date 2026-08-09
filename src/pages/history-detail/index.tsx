@@ -377,7 +377,7 @@ export default function HistoryDetailPage() {
             )}
 
             {/* 解锁后展示完整方案 */}
-            {paidUnlocked && (
+            {(paidUnlocked || isInternal) && (
               <Card className="shadow-sm mb-4" style={{ borderRadius: '16px', boxShadow: '0 2px 12px rgba(0,0,0,0.06)' }}>
                 <CardContent className="p-5">
                   <Text className="block text-lg font-bold text-[#8B7355] mb-3">完整方案解读</Text>
