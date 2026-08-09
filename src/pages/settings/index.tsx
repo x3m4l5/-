@@ -16,6 +16,12 @@ import { clearAllRecords } from '@/utils/history'
 export default function SettingsPage() {
   const [showDeleteDialog, setShowDeleteDialog] = useState(false)
   const [isDeleting, setIsDeleting] = useState(false)
+  const [isLoggedIn] = useState(() => {
+    // 只有真实登录用户才显示注销账号（测试会员和内部码不算登录）
+    const hasPhone = Taro.getStorageSync('userPhone')
+    const hasToken = Taro.getStorageSync('token')
+    return !!(hasPhone && hasToken)
+  })
 
   const handleDeleteAccount = async () => {
     setIsDeleting(true)
@@ -99,19 +105,23 @@ export default function SettingsPage() {
         {/* 账号注销 */}
         <Card className='shadow-sm' style={{ borderRadius: '16px' }}>
           <CardContent className='p-5'>
-            <Text className='block text-base font-bold text-[#1A1A1A] mb-3'>
-              账号注销
-            </Text>
-            <Text className='block text-xs text-[#999999] mb-4'>
-              注销后将删除您的所有数据，包括历史记录、付费记录和登录状态。此操作不可逆。
-            </Text>
-            <Button
-              variant='destructive'
-              className='w-full rounded-3xl'
-              onClick={() => setShowDeleteDialog(true)}
-            >
-              注销账号
-            </Button>
+            {isLoggedIn && (
+              <>
+                <Text className='block text-base font-bold text-[#1A1A1A] mb-3'>
+                  账号注销
+                </Text>
+                <Text className='block text-xs text-[#999999] mb-4'>
+                  注销后将删除您的所有数据，包括历史记录、付费记录和登录状态。此操作不可逆。
+                </Text>
+                <Button
+                  variant='destructive'
+                  className='w-full rounded-3xl'
+                  onClick={() => setShowDeleteDialog(true)}
+                >
+                  注销账号
+                </Button>
+              </>
+            )}
           </CardContent>
         </Card>
       </View>

@@ -1460,12 +1460,8 @@ export default function Index() {
                 variant='outline'
                 className='flex-1 border-[#C4A882] text-[#666666] rounded-3xl'
                 onClick={() => {
+                  // 只关闭弹窗，保持隐私状态，让用户必须同意才能继续使用
                   setShowPrivacyModal(false)
-                  const env = Taro.getEnv()
-                  const isMiniApp = env === Taro.ENV_TYPE.WEAPP || env === Taro.ENV_TYPE.TT
-                  if (isMiniApp) {
-                    Taro.exitMiniProgram?.()
-                  }
                 }}
               >
                 不同意
