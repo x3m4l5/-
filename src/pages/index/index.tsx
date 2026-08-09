@@ -12,7 +12,6 @@ import { getPaidKnowledge } from '@/utils/paid-knowledge'
 import { saveHistory as saveHistoryToCloud } from '@/utils/cloud'
 import { isPrivacyAgreed, agreePrivacy } from '@/utils/privacy'
 import { Network } from '@/network'
-import { getOpenid } from '@/utils/cloud'
 import {
   calculateLifeCode,
   calculatePhoneNumber,
@@ -59,25 +58,26 @@ export default function Index() {
   
   // 每次页面显示时同步身份状态 + 刷新会员权益
   useDidShow(() => {
-    // 同步 isInternal 状态
-    const internalStatus = Taro.getStorageSync('isInternal')
-    if (internalStatus && !isInternal) {
-      setIsInternal(true)
-    }
-    // 同步测试会员状态
     const isTestMember = Taro.getStorageSync('isTestMember') === '1'
-    if (isTestMember) {
-      setQuota(999)
-      setIsMember(true)
+    // ① 会员态：无条件同步（测试会员直接定真/假；非测试会员先置假，再靠 refreshBenefits 恢复真实会员）
+    setIsMember(isTestMember)
+    setQuota(isTestMember ? 999 : 0)
+    // ② 内部视图：无条件从本地开关同步（开即真、退即假）
+    setIsInternal(Taro.getStorageSync('isInternal') || false)
+    // ③ 非测试会员时向后端核对真实会员（退出测试态后恢复真实付费会员）
+    if (!isTestMember) {
+      refreshBenefits()
     }
-    // 刷新会员权益（实时同步余额/会员状态）
-    refreshBenefits()
-    // 监听测试会员激活事件
+    // 监听测试会员激活 / 内部视图状态变化
     const onTestMemberActivated = () => {
       setQuota(999)
       setIsMember(true)
     }
+    const onInternalStatusChanged = () => {
+      setIsInternal(Taro.getStorageSync('isInternal') || false)
+    }
     eventCenter.on('testMemberActivated', onTestMemberActivated)
+    eventCenter.on('internalStatusChanged', onInternalStatusChanged)
   })
   
   // 生日输入
@@ -255,26 +255,6 @@ export default function Index() {
     return () => clearInterval(timer)
   }, [])
 
-  // 查询权益状态（数据库）
-  useEffect(() => {
-    const openid = getOpenid()
-    if (!openid) return
-    
-    // 如果是测试会员，跳过数据库查询
-    const isTestMember = Taro.getStorageSync('isTestMember') === '1'
-    if (isTestMember) return
-    
-    Network.containerRequest({
-      url: '/api/payment/benefits/status',
-      method: 'GET',
-    }).then(res => {
-      const resData = res?.data as any
-      if (resData?.code === 200 && resData?.data) {
-        setQuota(resData.data.singleQuota || 0)
-        setIsMember(resData.data.isActive || false)
-      }
-    }).catch(() => {})
-  }, [showResult])
 
   // 消耗解锁（教育方案）
   const handleConsumeEdu = async () => {
@@ -292,7 +272,7 @@ export default function Index() {
 
     try {
       const res = await Network.containerRequest({
-        url: '/api/payment/benefits/status',
+        url: '/api/payment/benefits',
         method: 'GET',
       })
       const resData = res?.data as any
