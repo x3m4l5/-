@@ -57,13 +57,21 @@ export default function Index() {
     }
   }, [])
   
-  // 每次页面显示时检查测试会员状态
+  // 每次页面显示时同步身份状态 + 刷新会员权益
   useDidShow(() => {
+    // 同步 isInternal 状态
+    const internalStatus = Taro.getStorageSync('isInternal')
+    if (internalStatus && !isInternal) {
+      setIsInternal(true)
+    }
+    // 同步测试会员状态
     const isTestMember = Taro.getStorageSync('isTestMember') === '1'
     if (isTestMember) {
       setQuota(999)
       setIsMember(true)
     }
+    // 刷新会员权益（实时同步余额/会员状态）
+    refreshBenefits()
     // 监听测试会员激活事件
     const onTestMemberActivated = () => {
       setQuota(999)
@@ -167,7 +175,7 @@ export default function Index() {
   // 权益状态
   const [quota, setQuota] = useState(0)
   const [isMember, setIsMember] = useState(false)
-  const [isInternal] = useState(() => Taro.getStorageSync('isInternal') || false) // 内部模式（通过关于页隐藏入口触发）
+  const [isInternal, setIsInternal] = useState(() => Taro.getStorageSync('isInternal') || false) // 内部模式（通过关于页隐藏入口触发）
   const [eduUnlocked, setEduUnlocked] = useState(false) // 教育方案是否已解锁
 
   // 宫格导航
@@ -207,6 +215,26 @@ export default function Index() {
   const [eduIntroNoForever, setEduIntroNoForever] = useState(false)
 
   // 监听测试会员状态变化
+  // 刷新会员权益（实时同步余额/会员状态）
+  const refreshBenefits = async () => {
+    const token = Taro.getStorageSync('authToken')
+    if (!token) return
+    try {
+      const res = await Network.request({
+        url: '/api/payment/benefits',
+        method: 'GET',
+      })
+      console.log('[Benefits]', res.data)
+      if (res.data?.data) {
+        const { quota = 0, is_member = false } = res.data.data
+        setQuota(quota)
+        setIsMember(is_member)
+      }
+    } catch (e) {
+      console.error('[Benefits] failed', e)
+    }
+  }
+
   useEffect(() => {
     const checkTestMember = () => {
       const isTestMember = Taro.getStorageSync('isTestMember') === '1'
