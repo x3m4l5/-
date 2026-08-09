@@ -1122,7 +1122,7 @@ export default function Index() {
 
             {/* 完整方案解读 - 会员或已解锁时显示（内部模式也应显示付费内容） */}
             {/* 会员或内部人员显示完整解读 */}
-            {(isInternal || isMember) && (
+            {(isInternal || isMember || eduUnlocked) && (
               <View>
                 {/* 显示主性格联合码 */}
                 <Text className='block text-center text-sm text-[#8B7355] mb-4'>
