@@ -220,7 +220,7 @@ export default function Index() {
     const token = Taro.getStorageSync('authToken')
     if (!token) return
     try {
-      const res = await Network.request({
+      const res = await Network.containerRequest({
         url: '/api/payment/benefits/status',
         method: 'GET',
       })
