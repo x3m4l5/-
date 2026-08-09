@@ -46,6 +46,7 @@ export default function ProfilePage() {
         setOpenId(cachedOpenId || 'test-user')
         setQuota(localQuota || 999)
         setIsMember(true)
+        setIsTestMember(true)
         return
       }
       
