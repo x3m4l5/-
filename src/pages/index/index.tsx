@@ -1475,6 +1475,12 @@ export default function Index() {
                   setShowPrivacyModal(false)
                   setShowIntroModal(true)
                 }}
+                onClick={() => {
+                  // H5 兼容：onAgreePrivacyAuthorization 在 H5 不生效，用 onClick兜底
+                  agreePrivacy()
+                  setShowPrivacyModal(false)
+                  setShowIntroModal(true)
+                }}
               >
                 同意
               </TaroButton>
