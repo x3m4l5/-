@@ -46,11 +46,13 @@ export default function HistoryDetailPage() {
   const statusBarHeight = Taro.getSystemInfoSync().statusBarHeight || 0
   const navBarHeight = 44
 
+
   // 消耗解锁状态
-  const [unlocked, setUnlocked] = useState(() => {
-    // 如果记录已有完整解读、已付费、或有结果数据，则直接解锁
-    return record?.isPaid === true || !!record?.fullText || !!record?.result
-  })
+  const [hasResult, setHasResult] = useState(!!record?.result)
+  const [paidUnlocked, setPaidUnlocked] = useState(
+    record?.isPaid === true || !!record?.fullText
+  )
+
   const [quota, setQuota] = useState(0)
   const [isMember, setIsMember] = useState(false)
   const [consuming, setConsuming] = useState(false)
@@ -64,7 +66,7 @@ export default function HistoryDetailPage() {
     if (isTestMember) {
       setQuota(999)
       setIsMember(true)
-      setUnlocked(true)
+      setHasResult(true)
       // 会员/消耗次数用户：尝试从 record.result 补全本地付费全文
       if (!record?.fullText && record?.result) {
         const { E = 0, F = 0, G = 0 } = record.result
@@ -91,7 +93,7 @@ export default function HistoryDetailPage() {
         setIsMember(resData.data?.isActive || false)
         // 如果是会员且历史记录没有完整内容，重新获取
         if (resData.data?.isActive) {
-          setUnlocked(true)
+          setHasResult(true)
           setIsMember(true)
           // 如果历史记录没有 fullText，使用本地补全（已在上面处理）
           if (record?.fullText) {
@@ -105,7 +107,7 @@ export default function HistoryDetailPage() {
   // 稿P：已解锁记录若 fullText 缺失，从本地付费库实时补全（不限测试会员）
   // 覆盖：过期真会员翻稿N之前老记录 / 纯非会员态查看已授权记录
   useEffect(() => {
-    if (!unlocked) return
+    if (!paidUnlocked) return
     if (record?.fullText) {
       setFullText(record.fullText)
       return
@@ -119,7 +121,7 @@ export default function HistoryDetailPage() {
         setFullText(paid.fullText)
       }
     }
-  }, [unlocked])
+  }, [paidUnlocked])
 
   // 消耗解锁
   const handleConsume = useCallback(async () => {
@@ -127,7 +129,7 @@ export default function HistoryDetailPage() {
 
     // 会员态直接解锁
     if (record.isPaid) {
-      setUnlocked(true)
+      setPaidUnlocked(true)
       return
     }
 
@@ -159,7 +161,7 @@ export default function HistoryDetailPage() {
       console.log('[history-detail] consume response:', resData)
 
       if (resData?.code === 200 && resData.data?.success) {
-        setUnlocked(true)
+        setHasResult(true)
         setQuota(resData.data.quota || 0)
         if (resData.data.fullText) {
           setFullText(resData.data.fullText)
@@ -291,7 +293,7 @@ export default function HistoryDetailPage() {
                     <Text className="block text-sm text-[#999] mb-2">主性格联合码：***</Text>
                   )}
                   {/* 联合码解读 - 内部或会员或已解锁显示 */}
-                  {isInternal || isMember || unlocked ? (
+                  {isInternal || isMember || hasResult ? (
                     (() => {
                       const childInterp = getChildInterpretation(efgCode)
                       return childInterp ? (
@@ -353,7 +355,7 @@ export default function HistoryDetailPage() {
             {featureType !== 'education' && renderBloodChain(result, gender)}
 
             {/* 用1次解读解锁完整方案按钮 - 仅 education 且未解锁且非会员且非内部模式 */}
-            {featureType === 'education' && !unlocked && !isMember && !isInternal && quota <= 0 && (
+            {featureType === 'education' && !hasResult && !isMember && !isInternal && quota <= 0 && (
               <Card className="shadow-sm mb-4" style={{ borderRadius: '16px', boxShadow: '0 2px 12px rgba(0,0,0,0.06)' }}>
                 <CardContent className="p-5">
                   <Text className="block text-base font-bold text-[#1A1A1A] mb-2">完整方案解读</Text>
@@ -375,7 +377,7 @@ export default function HistoryDetailPage() {
             )}
 
             {/* 解锁后展示完整方案 */}
-            {unlocked && (
+            {paidUnlocked && (
               <Card className="shadow-sm mb-4" style={{ borderRadius: '16px', boxShadow: '0 2px 12px rgba(0,0,0,0.06)' }}>
                 <CardContent className="p-5">
                   <Text className="block text-lg font-bold text-[#8B7355] mb-3">完整方案解读</Text>
