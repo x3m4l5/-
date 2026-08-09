@@ -221,7 +221,7 @@ export default function Index() {
     if (!token) return
     try {
       const res = await Network.request({
-        url: '/api/payment/benefits',
+        url: '/api/payment/benefits/status',
         method: 'GET',
       })
       console.log('[Benefits]', res.data)
@@ -272,7 +272,7 @@ export default function Index() {
 
     try {
       const res = await Network.containerRequest({
-        url: '/api/payment/benefits',
+        url: '/api/payment/benefits/status',
         method: 'GET',
       })
       const resData = res?.data as any
