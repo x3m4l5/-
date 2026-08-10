@@ -10,6 +10,7 @@
     "build:tt": "taro build --type tt",
     "build:weapp": "NODE_ENV=development taro build --type weapp && node scripts/fix-weapp-wxss.js",
     "build:web": "taro build --type h5",
+    "build:web:safe": "cp src/utils/paid-knowledge.json src/utils/paid-knowledge.json.bak && cp src/utils/paid-knowledge.safe.json src/utils/paid-knowledge.json && taro build --type h5 && mv src/utils/paid-knowledge.json.bak src/utils/paid-knowledge.json",
     "dev": "pnpm exec concurrently --kill-others --kill-signal SIGKILL -n web,server -c blue,green \"pnpm dev:web\" \"pnpm dev:server\"",
     "dev:server": "pnpm --filter server dev",
     "dev:tt": "taro build --type tt --watch",
