@@ -30,7 +30,24 @@ export default function InternalPage() {
       return
     }
     
-    // 统一走后端验证（安全）
+    // dev 模式：优先走本地 defineConstants 快速解锁
+    if (DEV_TEST_MEMBER_PWD && pwd.trim() === DEV_TEST_MEMBER_PWD) {
+      Taro.setStorageSync('isTestMember', '1')
+      Taro.setStorageSync('testMemberQuota', 999)
+      Taro.showToast({ title: '已开启测试会员（额度999）', icon: 'success', duration: 1500 })
+      eventCenter.trigger('testMemberActivated')
+      setTimeout(() => { Taro.navigateBack() }, 1500)
+      return
+    }
+    if (DEV_INTERNAL_PWD && pwd.trim() === DEV_INTERNAL_PWD) {
+      Taro.setStorageSync('isInternal', true)
+      setIsInternalNow(true)
+      Taro.showToast({ title: '已切换内部视图', icon: 'success', duration: 1500 })
+      setTimeout(() => { Taro.navigateBack() }, 1500)
+      return
+    }
+    
+    // production 模式：调后端验证（支持测试会员码和内部码）
     setLoading(true)
     setError('')
     try {
@@ -52,22 +69,6 @@ export default function InternalPage() {
         setError('密码错误')
       }
     } catch (err) {
-      // 后端不可用时，dev模式本地快速解锁（Coze预览用）
-      if (DEV_TEST_MEMBER_PWD && pwd.trim() === DEV_TEST_MEMBER_PWD) {
-        Taro.setStorageSync('isTestMember', '1')
-        Taro.setStorageSync('testMemberQuota', 999)
-        Taro.showToast({ title: '已开启测试会员（额度999）', icon: 'success', duration: 1500 })
-        eventCenter.trigger('testMemberActivated')
-        setTimeout(() => { Taro.navigateBack() }, 1500)
-        return
-      }
-      if (DEV_INTERNAL_PWD && pwd.trim() === DEV_INTERNAL_PWD) {
-        Taro.setStorageSync('isInternal', true)
-        setIsInternalNow(true)
-        Taro.showToast({ title: '已切换内部视图', icon: 'success', duration: 1500 })
-        setTimeout(() => { Taro.navigateBack() }, 1500)
-        return
-      }
       setError('验证失败，请重试')
     } finally {
       setLoading(false)

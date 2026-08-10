@@ -1,16 +1,38 @@
-import { View, Text } from '@tarojs/components'
+import { View, Text, Button } from '@tarojs/components'
 import Taro from '@tarojs/taro'
-import { useState, useEffect } from 'react'
-import { isPC, isInWechatBrowser } from '@/utils/env'
+import { useState } from 'react'
 import { Network } from '@/network'
-import { Button } from '@/components/ui/button'
+import { getOpenid } from '@/utils/cloud'
 import './index.css'
 
-// 安全隐藏Toast
+// 安全隐藏 Toast（防止空调用崩溃）
 const safeHideToast = () => {
-  try { Taro.hideToast() } catch (e) {}
+  try {
+    Taro.hideToast()
+  } catch (e) {
+    // ignore
+  }
 }
 
+// 轮询订单状态
+const pollOrderStatus = async (outTradeNo: string, maxAttempts = 10, interval = 2000): Promise<boolean> => {
+  for (let i = 0; i < maxAttempts; i++) {
+    try {
+      const res = await Network.containerRequest({
+        url: `/api/payment/order/status?outTradeNo=${outTradeNo}`,
+        method: 'GET',
+      })
+      const resData = res.data as any
+      if (resData.code === 200 && resData.data?.status === 'paid') {
+        return true
+      }
+    } catch (e) {
+      console.error('[Payment] Poll error:', e)
+    }
+    await new Promise(resolve => setTimeout(resolve, interval))
+  }
+  return false
+}
 
 // 商品配置
 const PRODUCTS = [
@@ -45,30 +67,22 @@ export default function PaymentPage() {
   const [selectedProduct, setSelectedProduct] = useState<string | null>(null)
   const [quota, setQuota] = useState(0)
   const [isMember, setIsMember] = useState(false)
-  const [showPayGuide, setShowPayGuide] = useState(false)
-  const [h5PayUrl, setH5PayUrl] = useState('')
 
   // 页面加载时查询权益状态
-  useEffect(() => {
-    checkBenefits()
-  }, [])
-
-  const checkBenefits = async () => {
-    try {
-      const res = await Network.containerRequest({
-        url: '/api/payment/benefits/status',
-        method: 'GET',
-      })
-      if (res.data?.code === 200 && res.data?.data) {
-        setQuota(res.data.data.singleQuota || 0)
-        setIsMember(res.data.data.membership?.isActive || false)
+  useState(() => {
+    Network.containerRequest({
+      url: '/api/payment/benefits/status',
+      method: 'GET',
+    }).then(res => {
+      const resData = res.data as any
+      if (resData.code === 200 && resData.data) {
+        setQuota(resData.data.singleQuota || 0)
+        setIsMember(resData.data.membership?.isActive || false)
       }
-    } catch (e) {
-      console.error('[Payment] checkBenefits error:', e)
-    }
-  }
+    }).catch(() => {})
+  })
 
-  // 发起H5支付
+  // 发起支付
   const handlePay = async (productType: string) => {
     // 检查测试会员状态
     const isTestMember = Taro.getStorageSync('isTestMember')
@@ -81,113 +95,112 @@ export default function PaymentPage() {
     setSelectedProduct(productType)
 
     try {
+      // 获取用户 openid
+      const openid = getOpenid()
+      if (!openid) {
+        Taro.showToast({ title: '请先登录', icon: 'none' })
+        return
+      }
+
+      // 查询当前权益状态（用于重复购买确认）
+      const benefitsRes = await Network.containerRequest({
+        url: '/api/payment/benefits/status',
+        method: 'GET',
+      })
+      const benefitsData = benefitsRes.data as any
+      if (benefitsData.code === 200) {
+        const { singleRemain, membership } = benefitsData.data
+        // 单次资格累加：如果已有单次资格，提示用户
+        if (productType === 'single' && singleRemain > 0) {
+          const confirmResult = await Taro.showModal({
+            title: '重复购买确认',
+            content: `您还有 ${singleRemain} 次解读资格未使用，确定要再购买一次吗？`,
+            confirmText: '继续购买',
+            cancelText: '取消',
+          })
+          if (!confirmResult.confirm) {
+            setLoading(false)
+            setSelectedProduct(null)
+            return
+          }
+        }
+        // 会员重复购买确认
+        if ((productType === 'monthly' || productType === 'yearly') && membership?.isActive) {
+          const confirmResult = await Taro.showModal({
+            title: '重复购买确认',
+            content: '您已是会员，确定要再次购买吗？新会员时长将在当前会员到期后累加。',
+            confirmText: '继续购买',
+            cancelText: '取消',
+          })
+          if (!confirmResult.confirm) {
+            setLoading(false)
+            setSelectedProduct(null)
+            return
+          }
+        }
+      }
+
       // 显示加载中
       Taro.showLoading({ title: '创建订单中...', mask: true })
 
-      // 调用后端创建H5支付订单
+      // 调用后端创建订单（云托管容器调用，免备案免白名单）
       const res = await Network.containerRequest({
-        url: '/api/payment/h5-pay',
+        url: '/api/payment/create-order',
         method: 'POST',
-        data: { productType },
+        data: { openid, productType },
       })
 
       Taro.hideLoading()
 
-      console.log('[Payment] H5 Pay response:', res.data)
+      console.log('[Payment] Create order response:', res)
 
-      if (res.data?.code !== 200 || !res.data?.data?.mwebUrl) {
-        Taro.showToast({ title: res.data?.msg || '创建订单失败', icon: 'none' })
+      const resData = res.data as any
+      if (resData.code !== 200 || !resData.data) {
+        Taro.showToast({ title: resData.msg || '创建订单失败', icon: 'none' })
         return
       }
 
-      const mwebUrl = res.data.data.mwebUrl
-      const redirectUrl = encodeURIComponent(`${window.location.origin}/#/pages/payment/success`)
-      const payUrl = `${mwebUrl}&redirect_url=${redirectUrl}`
-      
-      setH5PayUrl(payUrl)
-      setShowPayGuide(true)
+      const { timeStamp, nonceStr, package: packageStr, signType, paySign, outTradeNo } = resData.data
+
+      // 调起微信支付
+      await Taro.requestPayment({
+        timeStamp,
+        nonceStr,
+        package: packageStr,
+        signType,
+        paySign,
+      })
+
+      // 微信支付成功，轮询后端确认支付状态
+      Taro.showLoading({ title: '确认支付结果...', mask: true })
+      const paid = await pollOrderStatus(outTradeNo)
+      Taro.hideLoading()
+
+      if (paid) {
+        Taro.showToast({ title: '支付成功', icon: 'success' })
+        // 延迟跳转历史记录页
+        setTimeout(() => {
+          Taro.switchTab({ url: '/pages/history/index' })
+        }, 1500)
+      } else {
+        Taro.showToast({ title: '支付结果确认中，请稍后查看', icon: 'none' })
+        setTimeout(() => {
+          Taro.switchTab({ url: '/pages/history/index' })
+        }, 2000)
+      }
     } catch (error: any) {
       safeHideToast()
       console.error('[Payment] Error:', error)
-      Taro.showToast({ title: '支付失败，请重试', icon: 'none' })
+      
+      if (error.errMsg?.includes('cancel')) {
+        Taro.showToast({ title: '已取消支付', icon: 'none' })
+      } else {
+        Taro.showToast({ title: '支付失败，请重试', icon: 'none' })
+      }
     } finally {
       setLoading(false)
+      setSelectedProduct(null)
     }
-  }
-
-  // 确认跳转支付
-  const confirmPay = () => {
-    if (h5PayUrl) {
-      window.location.href = h5PayUrl
-    }
-  }
-
-  // PC端提示
-  if (isPC()) {
-    return (
-      <View className='payment-page'>
-        <View className='pc-tip'>
-          <Text className='block text-center text-lg text-gray-600 mb-2'>
-            PC端暂不支持支付
-          </Text>
-          <Text className='block text-center text-sm text-gray-500'>
-            请在手机浏览器中打开完成支付
-          </Text>
-        </View>
-      </View>
-    )
-  }
-
-  // H5支付引导弹窗
-  if (showPayGuide) {
-    return (
-      <View className='payment-page'>
-        <View className='pay-guide-modal'>
-          <View className='modal-content bg-white rounded-2xl p-6 max-w-sm mx-auto'>
-            <Text className='block text-lg font-bold text-center mb-4'>即将跳转到支付</Text>
-            
-            {isInWechatBrowser() && (
-              <View className='bg-yellow-50 rounded-xl p-4 mb-4'>
-                <Text className='block text-sm text-yellow-800 mb-2'>
-                  ⚠️ 微信内访问可能无法调起支付
-                </Text>
-                <Text className='block text-xs text-yellow-700'>
-                  请截图保存支付链接，然后用手机浏览器打开完成支付
-                </Text>
-              </View>
-            )}
-            
-            <Text className='block text-gray-600 text-sm text-center mb-6'>
-              支付完成后，刷新页面即可查看会员状态
-            </Text>
-            
-            <View className='flex gap-3'>
-              <View className='flex-1'>
-                <Button 
-                  variant='outline' 
-                  className='w-full'
-                  onClick={() => setShowPayGuide(false)}
-                >
-                  取消
-                </Button>
-              </View>
-              <View className='flex-1'>
-                <Button 
-                  className='w-full bg-primary text-white'
-                  onClick={confirmPay}
-                >
-                  确认支付
-                </Button>
-              </View>
-            </View>
-            
-            <Text className='block text-xs text-gray-400 text-center mt-4'>
-              支付安全由微信支付提供保障
-            </Text>
-          </View>
-        </View>
-      </View>
-    )
   }
 
   return (
@@ -234,31 +247,30 @@ export default function PaymentPage() {
 
               <View className='product-features'>
                 {product.features.map((feature, idx) => (
-                  <View key={idx} className='feature-item'>
-                    <View className='feature-check'>✓</View>
-                    <Text className='feature-text'>{feature}</Text>
-                  </View>
+                  <Text key={idx} className='feature-item'>✓ {feature}</Text>
                 ))}
               </View>
             </View>
 
-            <View className='product-action'>
-              <Button
-                className={`pay-btn ${selectedProduct === product.type ? 'selected' : ''}`}
-                onClick={() => handlePay(product.type)}
-                disabled={loading}
-              >
-                {loading && selectedProduct === product.type ? '处理中...' : '立即开通'}
-              </Button>
-            </View>
+            <Button
+              className={`pay-btn ${loading && selectedProduct === product.type ? 'loading' : ''}`}
+              disabled={loading}
+              onClick={() => handlePay(product.type)}
+            >
+              {loading && selectedProduct === product.type ? '处理中...' : '立即购买'}
+            </Button>
           </View>
         ))}
       </View>
 
-      {/* 支付安全保障 */}
-      <View className='security-tip'>
-        <Text className='block text-center text-xs text-gray-400'>
-          支付安全由微信支付提供保障 · 7天无理由退款
+      {/* 底部说明 */}
+      <View className='footer'>
+        <Text className='footer-text'>购买即表示同意</Text>
+        <Text
+          className='footer-link'
+          onClick={() => Taro.navigateTo({ url: '/pages/terms/index' })}
+        >
+          《服务条款》
         </Text>
       </View>
     </View>

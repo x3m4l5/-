@@ -78,13 +78,6 @@ export default defineConfig<'vite'>(async (merge, _env) => {
     date: '2026-1-13',
     alias: {
       '@': path.resolve(__dirname, '..', 'src'),
-      // H5生产模式：paid-knowledge.json 指向安全版本（不含fullText）
-      '@/utils/paid-knowledge.json': path.resolve(
-        __dirname,
-        process.env.TARO_ENV === 'h5' && process.env.NODE_ENV === 'production'
-          ? '../src/utils/paid-knowledge.safe.json'
-          : '../src/utils/paid-knowledge.json'
-      ),
     },
     designWidth: 750,
     deviceRatio: {
@@ -103,10 +96,6 @@ export default defineConfig<'vite'>(async (merge, _env) => {
           '',
       ),
       TARO_ENV: JSON.stringify(process.env.TARO_ENV),
-      // H5生产模式：排除fullText安全出包
-      ...(process.env.TARO_ENV === 'h5' && process.env.NODE_ENV === 'production' && {
-        EXCLUDE_FULLTEXT: '1',
-      }),
     },
     copy: {
       patterns: [],
