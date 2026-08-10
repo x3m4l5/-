@@ -1,14 +1,20 @@
 /**
  * 文影生辰专属成长方案 - 付费知识库
  * key = 3位联合码（如 "112"）
- * 每组包含：code, fullText（完整育儿方案文本）
+ *
+ * 注意：本文件通过 `@/utils/paid-knowledge-data` 引入数据。
+ * 该别名在 config/index.ts 中按构建环境切换：
+ *  - 生产 H5（prod-h5）：指向 paid-knowledge.safe.json（仅 code + 短预览，绝不含 fullText）
+ *  - 开发 / 小程序（dev / weapp）：指向 paid-knowledge.json（含完整 fullText，便于本地自测）
+ * 这样公开 H5 构建产物不会泄露完整解读文本，真实全文改由后端 token 鉴权返回。
  */
 
-import paidKnowledgeData from './paid-knowledge.json';
+import paidKnowledgeData from '@/utils/paid-knowledge-data';
 
 export interface PaidKnowledgeEntry {
   code: string;
-  fullText: string;
+  fullText?: string;
+  preview?: string;
 }
 
 // 类型转换
@@ -49,6 +55,7 @@ export function getKnowledgeStats() {
 
 /**
  * 格式化知识库内容为展示文本
+ * 生产 H5 环境数据仅含 preview（短预览），开发 / 小程序环境含 fullText（完整）。
  * @param code 3位联合码
  */
 export function formatKnowledgeForDisplay(code: string): string {
@@ -56,5 +63,5 @@ export function formatKnowledgeForDisplay(code: string): string {
   if (!entry) {
     return `暂无联合码 ${code} 的成长方案`;
   }
-  return entry.fullText;
+  return entry.fullText || entry.preview || '';
 }
