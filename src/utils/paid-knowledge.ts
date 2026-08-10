@@ -9,7 +9,7 @@
  * 这样公开 H5 构建产物不会泄露完整解读文本，真实全文改由后端 token 鉴权返回。
  */
 
-import paidKnowledgeData from '@/utils/paid-knowledge-data';
+import paidKnowledgeData from './paid-knowledge-data';
 
 export interface PaidKnowledgeEntry {
   code: string;
