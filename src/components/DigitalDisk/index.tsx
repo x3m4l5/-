@@ -1,7 +1,24 @@
-import { useState, useRef, useCallback } from 'react'
-import { View, Text } from '@tarojs/components'
+import { useState, useRef, useCallback, useMemo } from 'react'
+import { View, Text, Image } from '@tarojs/components'
+import { renderToStaticMarkup } from 'react-dom/server'
 import { calcDiskValues, type DiskValues } from './calc'
 import './index.scss'
+
+const IS_WEAPP = process.env.TARO_ENV === 'weapp'
+
+function svgToBase64(svg: string): string {
+  try {
+    // 中文、emoji 等需要先 UTF-8 编码再 base64，否则微信小程序解析会乱码
+    const utf8 = encodeURIComponent(svg).replace(
+      /%([0-9A-F]{2})/g,
+      (_, hex) => String.fromCharCode(parseInt(hex, 16))
+    )
+    return `data:image/svg+xml;base64,${btoa(utf8)}`
+  } catch (e) {
+    console.error('[DigitalDisk] svgToBase64 failed', e)
+    return ''
+  }
+}
 
 export interface DigitalDiskProps {
   a: number
@@ -280,6 +297,17 @@ export default function DigitalDisk(props: DigitalDiskProps) {
     </svg>
   )
 
+  // 微信小程序 fixed 弹层里直接渲染 SVG 容易全黑，序列化成 base64 Image 更稳
+  const enlargedSvgSrc = useMemo(() => {
+    if (!IS_WEAPP) return ''
+    try {
+      return svgToBase64(renderToStaticMarkup(renderSvg('_lg')))
+    } catch (e) {
+      console.error('[DigitalDisk] render enlarged svg failed', e)
+      return ''
+    }
+  }, [a, b, c, d, inputLabels?.a, inputLabels?.b, inputLabels?.c, inputLabels?.d, inputValues?.a, inputValues?.b, inputValues?.c, inputValues?.d])
+
   return (
     <View className="dd-wrap">
       <View className="dd-zoom-btn" onClick={() => setEnlarged(true)}>
@@ -329,12 +357,25 @@ export default function DigitalDisk(props: DigitalDiskProps) {
             onTouchMove={handleTouchMove}
             onTouchEnd={handleTouchEnd}
           >
-            <View style={{
-              transform: `scale(${scale}) translate(${translateX / scale}px, ${translateY / scale}px)`,
-              transformOrigin: 'center center',
-            }}>
-              {renderSvg('_lg')}
-            </View>
+            {IS_WEAPP ? (
+              <Image
+                src={enlargedSvgSrc}
+                mode="widthFix"
+                style={{
+                  width: '92vw',
+                  height: 'calc(92vw * 340 / 351)',
+                  transform: `scale(${scale}) translate(${translateX / scale}px, ${translateY / scale}px)`,
+                  transformOrigin: 'center center',
+                }}
+              />
+            ) : (
+              <View style={{
+                transform: `scale(${scale}) translate(${translateX / scale}px, ${translateY / scale}px)`,
+                transformOrigin: 'center center',
+              }}>
+                {renderSvg('_lg')}
+              </View>
+            )}
           </View>
           <View className="dd-overlay-hint">
             <Text className="block text-xs" style={{ color: 'rgba(255,255,255,0.5)' }}>

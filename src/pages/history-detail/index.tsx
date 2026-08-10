@@ -104,10 +104,10 @@ export default function HistoryDetailPage() {
       }).catch(() => {});
   }, [])
 
-  // 稿P：已解锁记录若 fullText 缺失，从本地付费库实时补全（不限测试会员）
-  // 覆盖：过期真会员翻稿N之前老记录 / 纯非会员态查看已授权记录
+  // 稿P：已解锁记录若 fullText 缺失，从本地付费库实时补全（不限测试会员/内部视图）
+  // 覆盖：过期真会员翻稿N之前老记录 / 纯非会员态查看已授权记录 / 内部视图直接解锁
   useEffect(() => {
-    if (!paidUnlocked) return
+    if (!paidUnlocked && !isInternal) return
     if (record?.fullText) {
       setFullText(record.fullText)
       return
@@ -121,7 +121,7 @@ export default function HistoryDetailPage() {
         setFullText(paid.fullText)
       }
     }
-  }, [paidUnlocked])
+  }, [paidUnlocked, isInternal])
 
   // 消耗解锁
   const handleConsume = useCallback(async () => {
@@ -354,30 +354,36 @@ export default function HistoryDetailPage() {
             {featureType !== 'education' && renderShiShenAnalysis(result, gender)}
             {featureType !== 'education' && renderBloodChain(result, gender)}
 
-            {/* 用1次解读解锁完整方案按钮 - 仅 education 且未解锁且非会员且非内部模式 */}
-            {featureType === 'education' && !hasResult && !isMember && !isInternal && quota <= 0 && (
+            {/* 未解锁时的引导卡片 - education 且未解锁且非会员 */}
+            {featureType === 'education' && !paidUnlocked && !isMember && (
               <Card className="shadow-sm mb-4" style={{ borderRadius: '16px', boxShadow: '0 2px 12px rgba(0,0,0,0.06)' }}>
                 <CardContent className="p-5">
                   <Text className="block text-base font-bold text-[#1A1A1A] mb-2">完整方案解读</Text>
                   <Text className="block text-sm text-[#666] mb-4">
                     解锁完整的专属成长方案，包含五大核心维度的深度解读与落地建议。
                   </Text>
-                  <Button
-                    className="w-full"
-                    style={{ backgroundColor: '#8B7355', color: '#fff' }}
-                    disabled={consuming}
-                    onClick={handleConsume}
-                  >
-                    <Text className="text-sm font-medium">
-                      {consuming ? '解锁中...' : `用1次解读解锁完整方案（剩余${quota}次）`}
+                  {isInternal ? (
+                    <Text className="block text-sm text-[#999]">
+                      当前为生产安全包，完整方案文本未包含。如需测试完整内容，请开通测试会员或切换到开发包查看。
                     </Text>
-                  </Button>
+                  ) : (
+                    <Button
+                      className="w-full"
+                      style={{ backgroundColor: '#8B7355', color: '#fff' }}
+                      disabled={consuming}
+                      onClick={handleConsume}
+                    >
+                      <Text className="text-sm font-medium">
+                        {consuming ? '解锁中...' : `用1次解读解锁完整方案（剩余${quota}次）`}
+                      </Text>
+                    </Button>
+                  )}
                 </CardContent>
               </Card>
             )}
 
             {/* 解锁后展示完整方案 */}
-            {(paidUnlocked || isInternal) && (
+            {paidUnlocked && (
               <Card className="shadow-sm mb-4" style={{ borderRadius: '16px', boxShadow: '0 2px 12px rgba(0,0,0,0.06)' }}>
                 <CardContent className="p-5">
                   <Text className="block text-lg font-bold text-[#8B7355] mb-3">完整方案解读</Text>
