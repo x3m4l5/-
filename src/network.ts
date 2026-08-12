@@ -1,4 +1,5 @@
 import Taro from '@tarojs/taro'
+import { authHeader } from './utils/h5-auth'
 
 /**
  * 网络请求模块
@@ -6,7 +7,8 @@ import Taro from '@tarojs/taro'
  * 如果请求的 url 以 http:// 或 https:// 开头，则不会添加域名前缀
  *
  * IMPORTANT: 项目已经全局注入 PROJECT_DOMAIN
- * IMPORTANT: 除非你需要添加全局参数，如给所有请求加上 header，否则不能修改此文件
+ * 本次改造：H5（WEB）环境下，给所有请求自动注入 Authorization: Bearer <JWT>，
+ * 使后端 @Identity() 能在外部站识别身份（小程序端仍走网关 X-WX-OPENID，不受影响）。
  */
 export namespace Network {
     const createUrl = (url: string): string => {
@@ -16,33 +18,47 @@ export namespace Network {
         return `${PROJECT_DOMAIN}${url}`
     }
 
+    const isH5 = (): boolean => Taro.getEnv() === Taro.ENV_TYPE.WEB
+
     export const request: typeof Taro.request = option => {
+        const header = { ...(option.header || {}) }
+        if (isH5()) {
+            Object.assign(header, authHeader())
+        }
         return Taro.request({
             ...option,
+            header,
             url: createUrl(option.url),
         })
     }
 
     export const uploadFile: typeof Taro.uploadFile = option => {
+        const header = { ...(option.header || {}) }
+        if (isH5()) {
+            Object.assign(header, authHeader())
+        }
         return Taro.uploadFile({
             ...option,
+            header,
             url: createUrl(option.url),
         })
     }
 
     export const downloadFile: typeof Taro.downloadFile = option => {
+        const header = { ...(option.header || {}) }
+        if (isH5()) {
+            Object.assign(header, authHeader())
+        }
         return Taro.downloadFile({
             ...option,
+            header,
             url: createUrl(option.url),
         })
     }
 
     // ============ 云托管容器调用（payment 专用，免备案/免白名单/无中间页）============
-    // 后端云托管服务 express-0t0n 所在环境，与前端 cloud.ts 的 CLOUD_ENV(cloud1-...) 不是同一环境，
-    // 需走「跨环境调用」形态（new wx.cloud.Cloud + resourceAppid/resourceEnv）。
     const CLOUD_RUN_ENV = 'prod-d7gbzeqxm077320af'
     const CLOUD_RUN_SERVICE = 'express-0t0n'
-    // 资源方 AppID：prod-d7 环境所属的小程序 AppID（同主体一般为 wx59ff44101d3bfb0e；若不同请改此处）
     const CLOUD_RUN_APPID = 'wx59ff44101d3bfb0e'
 
     let _containerCloud: any = null
@@ -68,15 +84,14 @@ export namespace Network {
 
     /**
      * 调用云托管后端（支付/退款等 /api/payment/*），走 wx.cloud.callContainer 云调用通道。
-     * 优势：免 ICP 备案、免小程序服务器域名白名单、无「测试域名」中间页；
-     *       且云托管会自动注入 X-WX-OPENID（与后端 create-order 取 openid 的逻辑一致）。
-     * option.url 为相对路径，例如 '/api/payment/create-order'。
+     * 小程序端：网关注入 X-WX-OPENID。
+     * H5 端：回退 Taro.request 并注入 Bearer JWT（外部站身份）。
      */
     export const containerRequest = async (option: any): Promise<any> => {
         const isWeapp = Taro.getEnv() === Taro.ENV_TYPE.WEAPP
         if (!isWeapp) {
-            // 非小程序端（H5 开发期）回退原 request
-            return Taro.request({ ...option, url: createUrl(option.url) })
+            const header = { ...(option.header || {}), ...authHeader() }
+            return Taro.request({ ...option, header, url: createUrl(option.url) })
         }
         const cloud = await getContainerCloud()
         return cloud.callContainer({
@@ -89,14 +104,12 @@ export namespace Network {
 
     /**
      * 预热云托管容器调用（根治 102002）
-     * 初始化后真发一次轻量请求，确保容器已启动
      */
     export const preloadContainerCloud = async (): Promise<void> => {
         const isWeapp = Taro.getEnv() === Taro.ENV_TYPE.WEAPP
         if (!isWeapp) return
         try {
             const cloud = await getContainerCloud()
-            // 真发一次轻量请求，确保容器已启动
             await cloud.callContainer({
                 config: { timeout: 10000 },
                 method: 'GET',
@@ -110,7 +123,6 @@ export namespace Network {
                 },
             })
         } catch (e) {
-            // 预热失败不阻塞启动，支付时会重试
             console.warn('[Network] 云托管预热失败:', e)
         }
     }

@@ -7,17 +7,21 @@ import { Toaster } from '@/components/ui/toast';
 import { Preset } from './presets';
 import { initCloud, login } from '@/utils/cloud';
 import { Network } from '@/network';
+import { ensureJwt } from '@/utils/h5-auth';
 
 const App = ({ children }: PropsWithChildren) => {
   useEffect(() => {
-    // 初始化云开发并自动登录
-    const isWeapp = Taro.getEnv() === Taro.ENV_TYPE.WEAPP;
-    if (isWeapp) {
+    const env = Taro.getEnv();
+    if (env === Taro.ENV_TYPE.WEAPP) {
+      // 小程序端：初始化云开发并自动登录
       const ok = initCloud();
       if (ok) {
         login().catch(() => {});
-        Network.preloadContainerCloud(); // 提前预热跨环境云调用，避免首次支付 callContainer 102002 超时
+        Network.preloadContainerCloud();
       }
+    } else if (env === Taro.ENV_TYPE.WEB) {
+      // H5 外部站：获取设备匿名 JWT（供后端 @Identity() 识别身份）
+      ensureJwt().catch(() => {});
     }
   }, []);
 
