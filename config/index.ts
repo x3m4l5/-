@@ -44,13 +44,6 @@ export default defineConfig<'vite'>(async (merge, _env) => {
   const defaultOutputRoot = outputRootMap[process.env.TARO_ENV || ''] || 'dist';
   const outputRoot = process.env.OUTPUT_ROOT?.trim() || defaultOutputRoot;
   const isH5 = process.env.TARO_ENV === 'h5';
-  // 生产 H5 构建时，把知识库数据切换为「预览版」（仅 code + 短预览，不含 fullText），
-  // 防止完整解读文本被打进公开网站包；开发 / 小程序仍用完整版便于自测。
-  const isProdH5 =
-    process.env.TARO_ENV === 'h5' && process.env.NODE_ENV === 'production';
-  const paidKnowledgeDataAlias = isProdH5
-    ? path.resolve(__dirname, '..', 'src/utils/paid-knowledge.safe.json')
-    : path.resolve(__dirname, '..', 'src/utils/paid-knowledge.json');
 
   const buildMiniCIPluginConfig = () => {
     const hasWeappConfig = !!process.env.TARO_APP_WEAPP_APPID;
@@ -84,9 +77,14 @@ export default defineConfig<'vite'>(async (merge, _env) => {
     projectName: 'coze-mini-program',
     date: '2026-1-13',
     alias: {
-      // 必须放在 '@' 之前，确保该具体别名优先匹配（避免被 '@' 前缀规则截走）
-      '@/utils/paid-knowledge-data': paidKnowledgeDataAlias,
       '@': path.resolve(__dirname, '..', 'src'),
+      // H5生产模式：paid-knowledge.json 指向安全版本（不含fullText）
+      '@/utils/paid-knowledge.json': path.resolve(
+        __dirname,
+        process.env.TARO_ENV === 'h5' && process.env.NODE_ENV === 'production'
+          ? '../src/utils/paid-knowledge.safe.json'
+          : '../src/utils/paid-knowledge.json'
+      ),
     },
     designWidth: 750,
     deviceRatio: {

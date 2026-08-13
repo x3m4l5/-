@@ -13,6 +13,9 @@ module.exports = () => ({
   },
 
   // 2. 选择器兼容：:has() 微信完全不支持 -> 删整条规则；:where() -> 剥离包装保留内部选择器
+  // ⚠️ :where 必须用括号平衡扫描（脚本 fix-weapp-wxss.js 同法），不能用 :where\(([^)]*)\) 朴素正则——
+  // 嵌套 :where(>:not(:last-child)) 含内层括号，[^)]* 会在第一个 ) 截断留 ) 残骸 → 白屏。
+  // 用平衡括号找到首个 ( 的匹配 )，再剥 :where(...) 包装保留内部内容。
   Rule(rule) {
     if (!rule.selector) return;
     if (rule.selector.includes(':has(')) {
@@ -20,7 +23,25 @@ module.exports = () => ({
       return;
     }
     if (rule.selector.includes(':where(')) {
-      rule.selector = rule.selector.replace(/:where\(([^)]*)\)/g, '$1');
+      let s = rule.selector;
+      let out = '';
+      let i = 0;
+      while (i < s.length) {
+        const idx = s.indexOf(':where(', i);
+        if (idx === -1) { out += s.slice(i); break; }
+        out += s.slice(i, idx);
+        // 找 :where( 后首个 ( 的匹配 )
+        let depth = 0;
+        let close = -1;
+        for (let j = idx + 6; j < s.length; j++) {
+          if (s[j] === '(') depth++;
+          else if (s[j] === ')') { depth--; if (depth === 0) { close = j; break; } }
+        }
+        if (close === -1) { out += s.slice(idx); break; }
+        out += s.slice(idx + 7, close); // 保留内部选择器（剥掉 :where() 包装）
+        i = close + 1;
+      }
+      rule.selector = out;
     }
   },
 
