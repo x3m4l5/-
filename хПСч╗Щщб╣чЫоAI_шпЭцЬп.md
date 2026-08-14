@@ -1,15 +1,17 @@
-【WorkBuddy 指令】（请项目AI照做，不要改写口吻、不要冒充用户）
+# 发给项目AI（原样转发，勿改口吻）
 
-下方为指令正文，同《稿S_TailwindCSS微信兼容修复.md》：
+【WorkBuddy 指令·治本稿T2】
 
-把 zip 内 `projects/` 下的 4 个文件原样覆盖进你的代码仓库根目录，然后运行 `pnpm build:weapp` 重新构建，构建后**递归**核验 dist-weapp 下所有 .wxss 无 @supports / :has( / display-p3 / :where( / 残括号 )){。核验通过再回复。
+## 闸门四问（执行前先回）
+1. **可行性**：把本次 zip 内的 `projects/src/app.css` 原样覆盖到仓库 `src/app.css`，并在末尾已有独立 `page{...}` 变量块（WB 已加好），技术上是否可行？
+2. **隐患**：覆盖后原有 `:root,page,root-portal` 块是否完整保留（H5/浏览器端不能坏）？
+3. **做法**：解压 zip → `projects/src/app.css` 按原路径覆盖 → `pnpm build:weapp` 重新构建。
+4. **改动量**：仅覆盖这 1 个文件（app.css），无其他改动？
 
-【闸门·开工前请先回这四问】
-1. 可行性：这 4 个文件覆盖进你仓库、跑 build:weapp，有没有冲突或报错风险？
-2. 隐患：会不会影响 dev / prod / H5 / 后端等其他构建？
-3. 做法：你打算按什么顺序覆盖 + 构建 + 核验？
-4. 改动量：除这 4 个文件外，是否还需要动其他文件？
+## 红线
+- zip 内 `projects/src/app.css` 已是改好的版本（末尾含独立 page 变量块），你**只覆盖、不另写**。
+- 严禁改其他文件、严禁重构、严禁动 H5/后端、严禁动稿S 的清理逻辑。
+- 覆盖后必须重新 build。
 
-【红线】
-- 只覆盖、不发挥；遇路径对不上或报错先停下回报，别自己改。
-- 构建后必须递归核验（见稿S第3节），核验通过再回复。
+## 执行后回执
+回"已覆盖 src/app.css（含独立 page 块）；重新 build 完成；产物 app-origin.wxss 存在纯 page{--background:#F8F6F0;...} 独立块（非 :host 组合）；递归核验所有 .wxss 无 @supports/:has(/display-p3/:where(/)){" 即可。

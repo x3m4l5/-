@@ -121,3 +121,54 @@ image {
   background-color: var(--selection);
   color: var(--selection-foreground);
 }
+
+/* 微信小程序根因修复：独立 page 变量块（weapp-tailwindcss 编译 :root 组合会掺 :host 致整条失效） */
+page {
+  --background: #F8F6F0;
+  --foreground: #1A1A1A;
+  --card: #FFFFFF;
+  --card-foreground: #1A1A1A;
+  --popover: #FFFFFF;
+  --popover-foreground: #1A1A1A;
+  --primary: #8B7355;
+  --primary-foreground: #FFFFFF;
+  --secondary: #F5F5F5;
+  --secondary-foreground: #1A1A1A;
+  --muted: #F5F5F5;
+  --muted-foreground: #999999;
+  --accent: #E8A87C;
+  --accent-foreground: #FFFFFF;
+  --destructive: #ef4444;
+  --destructive-foreground: #FFFFFF;
+  --border: #C4A882;
+  --input: #F5F5F5;
+  --ring: #8B7355;
+  --sidebar: #FFFFFF;
+  --sidebar-foreground: #1A1A1A;
+  --sidebar-primary: #8B7355;
+  --sidebar-primary-foreground: #FFFFFF;
+  --sidebar-accent: #F5F5F5;
+  --sidebar-accent-foreground: #1A1A1A;
+  --sidebar-border: #C4A882;
+  --sidebar-ring: #8B7355;
+  --surface: #FFFFFF;
+  --code: var(--surface);
+  --code-highlight: #F5F5F5;
+  --code-number: #8B7355;
+  --selection: #8B7355;
+  --selection-foreground: #FFFFFF;
+  --tw-shadow: 0 0 #0000;
+  --tw-shadow-color: initial;
+  --tw-shadow-alpha: 100%;
+  --tw-inset-shadow: 0 0 #0000;
+  --tw-inset-shadow-color: initial;
+  --tw-inset-shadow-alpha: 100%;
+  --tw-ring-color: initial;
+  --tw-ring-shadow: 0 0 #0000;
+  --tw-inset-ring-color: initial;
+  --tw-inset-ring-shadow: 0 0 #0000;
+  --tw-ring-inset: initial;
+  --tw-ring-offset-width: 0px;
+  --tw-ring-offset-color: #F8F6F0;
+  --tw-ring-offset-shadow: 0 0 #0000;
+}
