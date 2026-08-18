@@ -10,7 +10,9 @@ export default defineAppConfig({
     'pages/privacy/index',
     'pages/profile/index',
     'pages/settings/index',
-    'pages/internal/index'
+    'pages/internal/index',
+    'pages/auth/login',
+    'pages/auth/register'
   ],
   window: {
     backgroundTextStyle: 'dark',

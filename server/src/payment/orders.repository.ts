@@ -1,13 +1,14 @@
 /**
  * 订单持久化存储
  * 替代内存 Map，使用 MySQL 存储
+ * 身份列统一为 user_id（专属ID 登录体系）
  */
 
 import { getPool } from './mysql';
 
 export interface Order {
   orderId: string;
-  openid: string;
+  userId: string;
   productType: string;
   amount: number;
   status: string;
@@ -31,7 +32,7 @@ export async function getOrder(orderId: string): Promise<Order | null> {
     const row = rows[0] as any;
     return {
       orderId: row.order_id,
-      openid: row.openid,
+      userId: row.user_id,
       productType: row.product_type,
       amount: row.amount,
       status: row.status,
@@ -50,7 +51,7 @@ export async function getOrder(orderId: string): Promise<Order | null> {
 export async function saveOrder(order: Order): Promise<void> {
   const pool = getPool();
   await pool.execute(
-    `INSERT INTO orders (order_id, openid, product_type, amount, status, created_at, paid_at, wx_transaction_id, content_ref)
+    `INSERT INTO orders (order_id, user_id, product_type, amount, status, created_at, paid_at, wx_transaction_id, content_ref)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON DUPLICATE KEY UPDATE
        status = VALUES(status),
@@ -58,7 +59,7 @@ export async function saveOrder(order: Order): Promise<void> {
        wx_transaction_id = VALUES(wx_transaction_id)`,
     [
       order.orderId,
-      order.openid,
+      order.userId,
       order.productType,
       order.amount,
       order.status,
@@ -121,16 +122,16 @@ export async function markPaid(
 /**
  * 查询用户的所有订单
  */
-export async function getOrdersByOpenid(openid: string): Promise<Order[]> {
+export async function getOrdersByUserId(userId: string): Promise<Order[]> {
   const pool = getPool();
   const [rows] = await pool.execute(
-    'SELECT * FROM orders WHERE openid = ? ORDER BY created_at DESC',
-    [openid]
+    'SELECT * FROM orders WHERE user_id = ? ORDER BY created_at DESC',
+    [userId]
   );
   
   return (rows as any[]).map(row => ({
     orderId: row.order_id,
-    openid: row.openid,
+    userId: row.user_id,
     productType: row.product_type,
     amount: row.amount,
     status: row.status,
@@ -144,45 +145,58 @@ export async function getOrdersByOpenid(openid: string): Promise<Order[]> {
 /**
  * 标记订单为已退款
  */
-export async function markRefunded(openid: string, orderId: string, reason: string): Promise<boolean> {
+export async function markRefunded(userId: string, orderId: string, reason: string): Promise<boolean> {
   const pool = getPool();
   const [result] = await pool.execute(
     `UPDATE orders SET status = 'refunded', refund_reason = ?, refunded_at = ? 
-     WHERE openid = ? AND order_id = ? AND status = 'paid'`,
-    [reason, Date.now(), openid, orderId]
+     WHERE user_id = ? AND order_id = ? AND status = 'paid'`,
+    [reason, Date.now(), userId, orderId]
   );
   return (result as any).affectedRows > 0;
 }
 
 /**
- * 检查指定 openid + contentRef 的订单是否已退款
+ * 检查指定 user_id + contentRef 的订单是否已退款
  */
-export async function isContentRefRefunded(openid: string, contentRef: string): Promise<boolean> {
+export async function isContentRefRefunded(userId: string, contentRef: string): Promise<boolean> {
   const pool = getPool();
   const [rows] = await pool.execute(
-    `SELECT status FROM orders WHERE openid = ? AND content_ref = ? AND status = 'refunded' LIMIT 1`,
-    [openid, contentRef]
+    `SELECT status FROM orders WHERE user_id = ? AND content_ref = ? AND status = 'refunded' LIMIT 1`,
+    [userId, contentRef]
   );
   
   return Array.isArray(rows) && rows.length > 0;
 }
 
 /**
- * 按 openid + order_id 查询订单（退款专用，防越权查他人订单）
- * 对应 payment.service.ts refundOrder 中 ordersRepo.getOrderByOrderId 调用
+ * 检查指定 user_id + contentRef 是否已购买（单码订单且已支付）
+ * 用于 H5 外部站付费内容解锁判定（替代小程序云开发 history_records）
  */
-export async function getOrderByOrderId(openid: string, orderId: string): Promise<Order | null> {
+export async function hasPurchased(userId: string, contentRef: string): Promise<boolean> {
   const pool = getPool();
   const [rows] = await pool.execute(
-    'SELECT * FROM orders WHERE openid = ? AND order_id = ?',
-    [openid, orderId]
+    `SELECT status FROM orders WHERE user_id = ? AND content_ref = ? AND status = 'paid' LIMIT 1`,
+    [userId, contentRef]
+  );
+  return Array.isArray(rows) && rows.length > 0;
+}
+
+/**
+ * 按 order_id 查询订单（退款专用，防越权查他人订单）
+ * 管理后台退款只传 orderId，由后端解析出 user_id
+ */
+export async function getOrderByOrderId(orderId: string): Promise<Order | null> {
+  const pool = getPool();
+  const [rows] = await pool.execute(
+    'SELECT * FROM orders WHERE order_id = ?',
+    [orderId]
   );
 
   if (Array.isArray(rows) && rows.length > 0) {
     const row = rows[0] as any;
     return {
       orderId: row.order_id,
-      openid: row.openid,
+      userId: row.user_id,
       productType: row.product_type,
       amount: row.amount,
       status: row.status,

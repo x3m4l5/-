@@ -1,8 +1,9 @@
 import { Controller, Post, Get, Body, Headers, HttpCode, HttpStatus, Logger, Query } from '@nestjs/common';
 import { PaymentService, ProductType, PRODUCT_PRICES } from './payment.service';
-import { getOrder, isContentRefRefunded } from './orders.repository';
+import { getOrder, isContentRefRefunded, hasPurchased } from './orders.repository';
 import * as benefitsRepo from './benefits.repository';
-import { Identity, resolveUserKey } from '@/auth/identity.decorator';
+import { Identity } from '../auth/identity.decorator';
+import { Admin } from '../auth/admin.decorator';
 
 @Controller('payment')
 export class PaymentController {
@@ -11,21 +12,23 @@ export class PaymentController {
   constructor(private readonly paymentService: PaymentService) {}
 
   /**
-   * 创建支付订单
+   * 创建支付订单（H5 外部站 · 微信 H5 支付 MWEB）
    * POST /api/payment/create-order
-   * 身份统一走 @Identity()（小程序取 openid，H5 取 JWT）
+   * 身份：Authorization: Bearer <JWT>（@Identity 注入 user_id）
+   * 返回 h5_url，前端用 location.href 跳转微信完成支付
    */
   @Post('create-order')
   async createOrder(
-    @Identity() identity: Identity | null,
+    @Identity() userId: string,
     @Body() body: { productType: ProductType; contentRef?: string }
   ) {
-    const openid = resolveUserKey(identity);
-    if (!openid) {
-      return { code: 401, msg: 'unauthorized', data: null };
-    }
     const { productType, contentRef } = body;
 
+    if (!userId) {
+      return { code: 401, msg: '未登录', data: null };
+    }
+
+    // 额度钱包模式：single 类型不再强制要求 contentRef
     if (!PRODUCT_PRICES[productType]) {
       return { code: 400, msg: 'Invalid product type', data: null };
     }
@@ -42,7 +45,7 @@ export class PaymentController {
 
     try {
       const payParams = await this.paymentService.createOrder({
-        openid,
+        userId: userId,
         productType,
         outTradeNo,
         contentRef,
@@ -54,13 +57,17 @@ export class PaymentController {
         data: {
           outTradeNo,
           productName: PRODUCT_PRICES[productType].name,
-          price: PRODUCT_PRICES[productType].price / 100,
-          ...payParams,
+          price: PRODUCT_PRICES[productType].price / 100, // 转换为元
+          h5_url: payParams.h5_url,
         },
       };
     } catch (error) {
       this.logger.error('Create order failed:', error);
-      return { code: 500, msg: error.message || 'Create order failed', data: null };
+      return {
+        code: 500,
+        msg: error.message || 'Create order failed',
+        data: null,
+      };
     }
   }
 
@@ -71,8 +78,7 @@ export class PaymentController {
   @Post('notify')
   @HttpCode(HttpStatus.OK)
   async handleNotify(@Headers() headers: any, @Body() body: any) {
-    this.logger.log('Received payment notify:', JSON.stringify(body));
-
+    this.logger.log('Received payment notify');
     try {
       const isValid = this.paymentService.verifyNotifySign(headers, body);
       if (!isValid) {
@@ -81,18 +87,18 @@ export class PaymentController {
       }
 
       const decryptedData = this.paymentService.decryptNotifyData(body.resource);
-      this.logger.log('Decrypted notify data:', JSON.stringify(decryptedData));
-
       const { out_trade_no, trade_state } = decryptedData;
+
       if (trade_state === 'SUCCESS') {
         const order = await this.paymentService.updateOrderStatus(out_trade_no, decryptedData.transaction_id);
         if (order) {
-          const benefits = await this.paymentService.grantUserBenefits(order.openid, order.productType);
-          this.logger.log(`Payment success for order: ${out_trade_no}, benefits granted:`, JSON.stringify(benefits));
+          const benefits = await this.paymentService.grantUserBenefits(order.userId, order.productType);
+          this.logger.log(`Payment success for order: ${out_trade_no}, benefits granted for user ${order.userId}`);
         } else {
           this.logger.warn(`Order not found or already processed: ${out_trade_no}`);
         }
       }
+
       return { code: 'SUCCESS', message: 'OK' };
     } catch (error) {
       this.logger.error('Handle notify failed:', error);
@@ -101,7 +107,7 @@ export class PaymentController {
   }
 
   /**
-   * 查询商品价格（供前端展示）
+   * 查询商品价格
    * POST /api/payment/products
    */
   @Post('products')
@@ -120,12 +126,9 @@ export class PaymentController {
    * POST /api/payment/user-benefits
    */
   @Post('user-benefits')
-  async getUserBenefits(@Identity() identity: Identity | null) {
-    const openid = resolveUserKey(identity);
-    if (!openid) {
-      return { code: 401, msg: 'unauthorized', data: null };
-    }
-    const benefits = await this.paymentService.getUserBenefits(openid);
+  async getUserBenefits(@Identity() userId: string) {
+    if (!userId) return { code: 401, msg: '未登录', data: null };
+    const benefits = await this.paymentService.getUserBenefits(userId);
     return { code: 200, msg: 'success', data: benefits };
   }
 
@@ -134,90 +137,91 @@ export class PaymentController {
    * GET /api/payment/benefits/status
    */
   @Get('benefits/status')
-  async getBenefitsStatus(@Identity() identity: Identity | null) {
-    const openid = resolveUserKey(identity);
-    if (!openid) {
-      return { code: 401, msg: 'unauthorized', data: null };
-    }
-    const status = await benefitsRepo.getMembershipStatus(openid);
+  async getBenefitsStatus(@Identity() userId: string) {
+    if (!userId) return { code: 401, msg: '未登录', data: null };
+    const status = await benefitsRepo.getMembershipStatus(userId);
     return { code: 200, msg: 'success', data: status };
   }
 
   /**
-   * 退款撤销权益（管理员接口，必须带管理员令牌）
+   * 退款撤销权益（管理员调用）
    * POST /api/payment/refund
-   * 鉴权：① @Identity() 操作者身份；② x-admin-token 命中 ADMIN_API_TOKENS 其一
-   * （去掉了原"仅靠网关 openid 即放行"的硬编码鉴权漏洞）
+   * 管理员 Bearer 令牌（ADMIN_API_TOKENS 之一）鉴权；body 指定目标用户
    */
   @Post('refund')
   async refundOrder(
-    @Identity() identity: Identity | null,
-    @Headers('x-admin-token') adminToken: string,
-    @Body() body: { orderId: string; reason?: string }
+    @Admin() adminUserId: string,
+    @Body() body: { userId: string; orderId: string; reason?: string }
   ) {
-    const { orderId, reason } = body;
+    const { userId, orderId, reason } = body;
+    if (!adminUserId) return { code: 401, msg: '管理员未授权', data: null };
+    if (!userId || !orderId) return { code: 400, msg: 'userId and orderId required', data: null };
 
-    // RBAC：管理员令牌校验（令牌来自环境变量 ADMIN_API_TOKENS，逗号分隔）
-    const adminTokens = (process.env.ADMIN_API_TOKENS || '')
-      .split(',')
-      .map((s) => s.trim())
-      .filter(Boolean);
-    if (!adminToken || !adminTokens.includes(adminToken)) {
-      this.logger.warn('[Refund] rejected: missing/invalid admin token');
-      return { code: 403, msg: 'forbidden: admin token required', data: null };
-    }
-
-    const openid = resolveUserKey(identity); // 记录操作者，便于审计
-    if (!openid) {
-      return { code: 401, msg: 'unauthorized', data: null };
-    }
-    if (!orderId) {
-      return { code: 400, msg: 'orderId is required', data: null };
-    }
-
-    const result = await this.paymentService.refundOrder(openid, orderId, reason);
-    return { code: result.success ? 200 : 400, msg: result.message, data: result };
+    const result = await this.paymentService.refundOrder(userId, orderId, reason);
+    return {
+      code: result.success ? 200 : 400,
+      msg: result.message,
+      data: result,
+    };
   }
 
   /**
    * 查询指定联合码是否已退款（用于前端回看判定）
+   * GET /api/payment/order/refund-status?contentRef=xxx
    */
   @Get('order/refund-status')
   async getRefundStatus(
-    @Identity() identity: Identity | null,
+    @Identity() userId: string,
     @Query('contentRef') contentRef: string
   ) {
-    const openid = resolveUserKey(identity);
-    if (!openid) return { code: 401, msg: 'unauthorized', data: null };
+    if (!userId) return { code: 401, msg: '未登录', data: null };
     if (!contentRef) return { code: 400, msg: 'contentRef is required', data: null };
 
-    const isRefunded = await isContentRefRefunded(openid, contentRef);
+    const isRefunded = await isContentRefRefunded(userId, contentRef);
     return { code: 0, msg: 'success', data: { isRefunded } };
   }
 
   /**
-   * 查询订单支付状态（用于前端轮询确认支付结果）
+   * 查询指定联合码当前用户是否已购买（单码订单且已支付）
+   * GET /api/payment/order/purchased?contentRef=xxx
+   * 用于 H5 外部站付费内容解锁判定（替代小程序云开发 history_records）
+   */
+  @Get('order/purchased')
+  async getPurchased(
+    @Identity() userId: string,
+    @Query('contentRef') contentRef: string
+  ) {
+    if (!userId) return { code: 401, msg: '未登录', data: null };
+    if (!contentRef) return { code: 400, msg: 'contentRef is required', data: null };
+    const purchased = await hasPurchased(userId, contentRef);
+    return { code: 0, msg: 'success', data: { purchased } };
+  }
+
+  /**
+   * 查询订单支付状态（前端轮询确认支付结果）
    * GET /api/payment/order/status?outTradeNo=xxx
    */
   @Get('order/status')
   async getOrderStatus(
-    @Identity() identity: Identity | null,
+    @Identity() userId: string,
     @Query('outTradeNo') outTradeNo: string
   ) {
-    const openid = resolveUserKey(identity);
-    if (!openid) return { code: 401, msg: 'unauthorized', data: null };
+    if (!userId) return { code: 401, msg: '未登录', data: null };
     if (!outTradeNo) return { code: 400, msg: 'outTradeNo is required', data: null };
 
     const order = await getOrder(outTradeNo);
-    if (!order || order.openid !== openid) {
+
+    // 防越权：只能查询自己的订单
+    if (!order || order.userId !== userId) {
       return { code: 404, msg: 'order not found', data: null };
     }
+
     return {
       code: 200,
       msg: 'success',
       data: {
         outTradeNo: order.orderId,
-        status: order.status,
+        status: order.status, // pending / paid / refunded / closed
         paidAt: order.paidAt,
         productType: order.productType,
         contentRef: order.contentRef,

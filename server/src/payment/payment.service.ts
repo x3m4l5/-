@@ -35,7 +35,7 @@ export const PRODUCT_PRICES = {
 export type ProductType = keyof typeof PRODUCT_PRICES;
 
 interface CreateOrderParams {
-  openid: string;
+  userId: string;
   productType: ProductType;
   outTradeNo: string;
   contentRef?: string;  // 单码订单的联合码
@@ -51,7 +51,7 @@ export enum OrderStatus {
 // 订单数据结构
 interface Order {
   outTradeNo: string;
-  openid: string;
+  userId: string;
   productType: ProductType;
   amount: number;
   status: OrderStatus;
@@ -61,10 +61,11 @@ interface Order {
 
 // 用户权益
 export interface UserBenefits {
-  openid: string;
-  membershipExpiry?: Date; // 会员到期时间
-  interpretationCount?: number; // 剩余解读次数
-  updatedAt: Date;
+  userId: string;
+  singleCount: number;
+  monthlyExpireAt: number;
+  yearlyExpireAt: number;
+  updatedAt: number;
 }
 
 @Injectable()
@@ -120,12 +121,12 @@ export class PaymentService implements OnModuleInit {
    * 创建订单（持久化到 MySQL）
    */
   async createOrderRecord(params: CreateOrderParams): Promise<Order> {
-    const { openid, productType, outTradeNo, contentRef } = params;
+    const { userId, productType, outTradeNo, contentRef } = params;
     const product = PRODUCT_PRICES[productType];
 
     const order: Omit<Order, 'contentRef'> & { contentRef?: string } = {
       outTradeNo,
-      openid,
+      userId,
       productType,
       amount: product.price,
       status: OrderStatus.PENDING,
@@ -137,14 +138,14 @@ export class PaymentService implements OnModuleInit {
     try {
       await ordersRepo.saveOrder({
         orderId: outTradeNo,
-        openid,
+        userId,
         productType,
         amount: product.price,
         status: OrderStatus.PENDING,
         createdAt: Date.now(),
         contentRef,
       });
-      this.logger.log(`订单已持久化：${outTradeNo}, 用户：${openid}, 商品：${product.name}${contentRef ? `, 联合码：${contentRef}` : ''}`);
+      this.logger.log(`订单已持久化：${outTradeNo}, 用户：${userId}, 商品：${product.name}${contentRef ? `, 联合码：${contentRef}` : ''}`);
     } catch (err) {
       this.logger.warn('MySQL 写入失败，使用内存存储', err.message);
     }
@@ -170,7 +171,7 @@ export class PaymentService implements OnModuleInit {
       if (order) {
         return {
           outTradeNo: order.orderId,
-          openid: order.openid,
+          userId: order.userId,
           productType: order.productType as ProductType,
           amount: order.amount,
           status: OrderStatus.PAID,
@@ -188,14 +189,14 @@ export class PaymentService implements OnModuleInit {
   /**
    * 发放用户权益（持久化到 MySQL）
    */
-  async grantUserBenefits(openid: string, productType: ProductType): Promise<UserBenefits> {
+  async grantUserBenefits(userId: string, productType: ProductType): Promise<{ userId: string; singleCount: number; membershipExpiry?: Date; updatedAt: number }> {
     const now = Date.now();
     
     // 从 MySQL 查询现有权益
-    let dbBenefits = await benefitsRepo.getUserBenefits(openid);
+    let dbBenefits = await benefitsRepo.getUserBenefits(userId);
     if (!dbBenefits) {
       dbBenefits = {
-        openid,
+        userId,
         singleCount: 0,
         monthlyExpireAt: 0,
         yearlyExpireAt: 0,
@@ -207,19 +208,19 @@ export class PaymentService implements OnModuleInit {
       case 'single':
         // 单次解读：增加 1 次解读次数
         dbBenefits.singleCount += 1;
-        this.logger.log(`用户 ${openid} 获得 1 次解读次数，当前剩余：${dbBenefits.singleCount}`);
+        this.logger.log(`用户 ${userId} 获得 1 次解读次数，当前剩余：${dbBenefits.singleCount}`);
         break;
 
       case 'monthly':
         // 包月会员：30 天有效期
         dbBenefits.monthlyExpireAt = now + 30 * 24 * 60 * 60 * 1000;
-        this.logger.log(`用户 ${openid} 获得包月会员，有效期至：${new Date(dbBenefits.monthlyExpireAt)}`);
+        this.logger.log(`用户 ${userId} 获得包月会员，有效期至：${new Date(dbBenefits.monthlyExpireAt)}`);
         break;
 
       case 'yearly':
         // 包年会员：365 天有效期
         dbBenefits.yearlyExpireAt = now + 365 * 24 * 60 * 60 * 1000;
-        this.logger.log(`用户 ${openid} 获得包年会员，有效期至：${new Date(dbBenefits.yearlyExpireAt)}`);
+        this.logger.log(`用户 ${userId} 获得包年会员，有效期至：${new Date(dbBenefits.yearlyExpireAt)}`);
         break;
     }
 
@@ -234,44 +235,44 @@ export class PaymentService implements OnModuleInit {
     
     // 返回兼容格式
     return {
-      openid,
+      userId,
+      singleCount: dbBenefits.singleCount,
       membershipExpiry: dbBenefits.monthlyExpireAt > now 
         ? new Date(dbBenefits.monthlyExpireAt) 
         : dbBenefits.yearlyExpireAt > now 
           ? new Date(dbBenefits.yearlyExpireAt) 
           : undefined,
-      interpretationCount: dbBenefits.singleCount,
-      updatedAt: new Date(now),
+      updatedAt: now,
     };
   }
 
   /**
    * 查询用户权益（从 MySQL）
    */
-  async getUserBenefits(openid: string): Promise<UserBenefits | null> {
-    const dbBenefits = await benefitsRepo.getUserBenefits(openid);
+  async getUserBenefits(userId: string): Promise<{ userId: string; singleCount: number; membershipExpiry?: Date; updatedAt: number } | null> {
+    const dbBenefits = await benefitsRepo.getUserBenefits(userId);
     if (!dbBenefits) {
       return null;
     }
     
     const now = Date.now();
     return {
-      openid,
+      userId,
+      singleCount: dbBenefits.singleCount,
       membershipExpiry: dbBenefits.monthlyExpireAt > now 
         ? new Date(dbBenefits.monthlyExpireAt) 
         : dbBenefits.yearlyExpireAt > now 
           ? new Date(dbBenefits.yearlyExpireAt) 
           : undefined,
-      interpretationCount: dbBenefits.singleCount,
-      updatedAt: new Date(dbBenefits.updatedAt),
+      updatedAt: dbBenefits.updatedAt,
     };
   }
 
   /**
    * 检查用户是否有有效会员
    */
-  async hasActiveMembership(openid: string): Promise<boolean> {
-    const dbBenefits = await benefitsRepo.getUserBenefits(openid);
+  async hasActiveMembership(userId: string): Promise<boolean> {
+    const dbBenefits = await benefitsRepo.getUserBenefits(userId);
     if (!dbBenefits) return false;
     
     const now = Date.now();
@@ -287,11 +288,14 @@ export class PaymentService implements OnModuleInit {
    *    - single: 只减 single_count，不动会员字段
    * 4. 记录审计日志
    */
-  async refundOrder(openid: string, orderId: string, reason: string = '用户申请退款'): Promise<{ success: boolean; message: string }> {
-    // 1. 查找订单
-    const order = await ordersRepo.getOrderByOrderId(openid, orderId);
+  async refundOrder(userId: string, orderId: string, reason: string = '用户申请退款'): Promise<{ success: boolean; message: string }> {
+    // 1. 查找订单（按 orderId 查，再校验归属以防越权）
+    const order = await ordersRepo.getOrderByOrderId(orderId);
     if (!order) {
       return { success: false, message: '订单不存在' };
+    }
+    if (order.userId !== userId) {
+      return { success: false, message: '订单归属不符，不可操作' };
     }
     
     // 2. 检查订单状态
@@ -304,29 +308,29 @@ export class PaymentService implements OnModuleInit {
     }
     
     // 3. 标记订单为 refunded
-    console.log(`[AUDIT] refundOrder start: openid=${openid}, orderId=${orderId}, productType=${order.productType}, reason=${reason}`);
+    console.log(`[AUDIT] refundOrder start: userId=${userId}, orderId=${orderId}, productType=${order.productType}, reason=${reason}`);
     
-    const marked = await ordersRepo.markRefunded(openid, orderId, reason);
+    const marked = await ordersRepo.markRefunded(userId, orderId, reason);
     if (!marked) {
       console.log(`[AUDIT] refundOrder error: failed to mark order as refunded, orderId=${orderId}`);
       return { success: false, message: '退款失败：无法更新订单状态' };
     }
-    console.log(`[AUDIT] markRefunded: openid=${openid}, orderId=${orderId}, marked=${marked}`);
+    console.log(`[AUDIT] markRefunded: userId=${userId}, orderId=${orderId}, marked=${marked}`);
     
     // 4. 按 productType 分发撤销逻辑
     let revoked = false;
     
     if (order.productType === 'monthly' || order.productType === 'yearly') {
       // 包月/包年：只撤会员字段，不动 single_count
-      revoked = await benefitsRepo.revokeMembership(openid, `refund:${orderId}:${reason}`);
-      console.log(`[AUDIT] revokeMembership: openid=${openid}, orderId=${orderId}, revoked=${revoked}`);
+      revoked = await benefitsRepo.revokeMembership(userId, `refund:${orderId}:${reason}`);
+      console.log(`[AUDIT] revokeMembership: userId=${userId}, orderId=${orderId}, revoked=${revoked}`);
     } else if (order.productType === 'single') {
       // 单码：只减 single_count，不动会员字段
       // contentRef 优先从订单记录读取，其次从 metadata 读取
       const contentRef = order.contentRef;
       if (contentRef) {
-        revoked = await benefitsRepo.revokeSingleCount(openid, contentRef, `refund:${orderId}:${reason}`);
-        console.log(`[AUDIT] revokeSingleCount: openid=${openid}, orderId=${orderId}, contentRef=${contentRef}, revoked=${revoked}`);
+        revoked = await benefitsRepo.revokeSingleCount(userId, contentRef, `refund:${orderId}:${reason}`);
+        console.log(`[AUDIT] revokeSingleCount: userId=${userId}, orderId=${orderId}, contentRef=${contentRef}, revoked=${revoked}`);
       } else {
         console.log(`[AUDIT] revokeSingleCount warning: no contentRef found for orderId=${orderId}`);
         revoked = true; // 即使找不到 contentRef，也标记退款成功
@@ -335,10 +339,10 @@ export class PaymentService implements OnModuleInit {
     
     // 5. 记录审计日志
     if (revoked) {
-      console.log(`[AUDIT] refundOrder success: openid=${openid}, orderId=${orderId}, productType=${order.productType}, benefits revoked`);
+      console.log(`[AUDIT] refundOrder success: userId=${userId}, orderId=${orderId}, productType=${order.productType}, benefits revoked`);
       return { success: true, message: '退款成功，权益已撤销' };
     } else {
-      console.log(`[AUDIT] refundOrder warning: openid=${openid}, orderId=${orderId}, no benefits to revoke`);
+      console.log(`[AUDIT] refundOrder warning: userId=${userId}, orderId=${orderId}, no benefits to revoke`);
       return { success: true, message: '退款成功，但用户无权益记录' };
     }
   }
@@ -346,15 +350,15 @@ export class PaymentService implements OnModuleInit {
   /**
    * 消耗一次解读次数（原子操作）
    */
-  async consumeInterpretation(openid: string): Promise<boolean> {
+  async consumeInterpretation(userId: string): Promise<boolean> {
     // 会员用户无限次
-    if (await this.hasActiveMembership(openid)) {
+    if (await this.hasActiveMembership(userId)) {
       return true;
     }
 
     // 按次计费用户：原子扣减
     try {
-      return await benefitsRepo.consumeSingle(openid);
+      return await benefitsRepo.consumeSingle(userId);
     } catch (err) {
       this.logger.warn('扣减解读次数失败', err.message);
       return false;
@@ -365,7 +369,7 @@ export class PaymentService implements OnModuleInit {
    * 创建微信支付订单
    */
   async createOrder(params: CreateOrderParams) {
-    const { openid, productType, outTradeNo } = params;
+    const { userId, productType, outTradeNo } = params;
     const product = PRODUCT_PRICES[productType];
 
     if (!product) {
@@ -375,7 +379,7 @@ export class PaymentService implements OnModuleInit {
     // 持久化订单到 MySQL
     await this.createOrderRecord(params);
 
-    // 构建请求参数
+    // 构建请求参数（H5 外部站支付：使用 MWEB，返回 h5_url 由前端重定向）
     const requestBody = {
       appid: WECHAT_PAY_CONFIG.appid,
       mchid: WECHAT_PAY_CONFIG.mchid,
@@ -386,42 +390,32 @@ export class PaymentService implements OnModuleInit {
         total: product.price,
         currency: 'CNY',
       },
-      payer: {
-        openid: openid,
+      scene_info: {
+        payer_client_ip: '127.0.0.1',
+        h5_info: {
+          type: 'Wap',
+          wap_url: process.env.H5_SITE_URL || 'https://dongguanwenying.cn',
+          wap_name: '文影专属成长方案',
+        },
       },
     };
 
     this.logger.log(`Creating order: ${outTradeNo}, product: ${product.name}, price: ${product.price}`);
 
-    // 调用微信支付下单 API
-    const prepayId = await this.callWechatPayAPI(requestBody);
-    
-    // 生成前端支付所需签名
-    const timestamp = Math.floor(Date.now() / 1000).toString();
-    const nonceStr = this.generateNonceStr();
-    const packageStr = `prepay_id=${prepayId}`;
-    
-    const paySign = this.generatePaySign(timestamp, nonceStr, packageStr);
-
-    return {
-      timeStamp: timestamp,
-      nonceStr: nonceStr,
-      package: packageStr,
-      signType: 'RSA',
-      paySign: paySign,
-    };
+    const h5Url = await this.callWechatPayAPI(requestBody);
+    return { h5_url: h5Url };
   }
 
   /**
    * 调用微信支付下单 API
    */
   private async callWechatPayAPI(requestBody: any): Promise<string> {
-    const url = 'https://api.mch.weixin.qq.com/v3/pay/transactions/jsapi';
+    const url = 'https://api.mch.weixin.qq.com/v3/pay/transactions/h5';
     const bodyStr = JSON.stringify(requestBody);
     
     // 生成签名
     const method = 'POST';
-    const urlPath = '/v3/pay/transactions/jsapi';
+    const urlPath = '/v3/pay/transactions/h5';
     const timestamp = Math.floor(Date.now() / 1000).toString();
     const nonceStr = this.generateNonceStr();
     
@@ -449,9 +443,9 @@ export class PaymentService implements OnModuleInit {
     }
 
     const result = await response.json();
-    this.logger.log(`微信支付下单成功: prepay_id=${result.prepay_id}`);
+    this.logger.log(`微信支付下单成功(MWEB): h5_url=${result.h5_url}`);
     
-    return result.prepay_id;
+    return result.h5_url;
   }
 
   /**

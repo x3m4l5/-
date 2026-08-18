@@ -6,19 +6,29 @@
 --   MYSQL_PASSWORD / MYSQL_DATABASE
 -- 注意：项目已装 pg（PostgreSQL 驱动）与云托管 MySQL 不匹配，需 npm i mysql2 后使用本脚本
 
--- 用户权益表
+-- ============ 账号表（专属ID 登录体系）============
+CREATE TABLE IF NOT EXISTS users (
+  id            BIGINT PRIMARY KEY AUTO_INCREMENT,
+  login_id      VARCHAR(32)  NOT NULL,        -- 专属ID，如 WY7K2M9Q4
+  password_hash VARCHAR(255) NOT NULL,        -- scrypt$<salt>:<hash>
+  display_name  VARCHAR(64)  DEFAULT NULL,
+  created_at    BIGINT       NOT NULL,
+  UNIQUE KEY uk_login_id (login_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- ============ 用户权益表（身份列 openid -> user_id）============
 CREATE TABLE IF NOT EXISTS user_benefits (
   id                      BIGINT PRIMARY KEY AUTO_INCREMENT,
-  openid                  VARCHAR(64)  NOT NULL,
+  user_id                 VARCHAR(64)  NOT NULL,
   single_count            INT          NOT NULL DEFAULT 0,  -- 单码解读次数
   monthly_expire_at       BIGINT       NOT NULL DEFAULT 0,  -- 包月会员到期时间戳
   yearly_expire_at        BIGINT       NOT NULL DEFAULT 0,  -- 包年会员到期时间戳
   is_refunded             TINYINT(1)   NOT NULL DEFAULT 0,  -- 是否已退款（审计用）
   updated_at              BIGINT       NOT NULL,
-  UNIQUE KEY uk_openid (openid)
+  UNIQUE KEY uk_user_id (user_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
--- 配置表（内部密码等）
+-- ============ 配置表（内部密码等）============
 CREATE TABLE IF NOT EXISTS config (
   k VARCHAR(64) PRIMARY KEY,
   v TEXT NOT NULL
@@ -28,11 +38,11 @@ CREATE TABLE IF NOT EXISTS config (
 INSERT INTO config (k, v) VALUES ('internal_pwd', 'wenying2026')
 ON DUPLICATE KEY UPDATE v = v;
 
--- 订单表
+-- ============ 订单表（身份列 openid -> user_id）============
 CREATE TABLE IF NOT EXISTS orders (
   id              BIGINT PRIMARY KEY AUTO_INCREMENT,
   order_id        VARCHAR(64)  NOT NULL,        -- 商户订单号
-  openid          VARCHAR(64)  NOT NULL,
+  user_id         VARCHAR(64)  NOT NULL,
   product_type    VARCHAR(16)  NOT NULL,       -- single/monthly/yearly
   amount          INT          NOT NULL,       -- 金额（分）
   status          VARCHAR(16)  NOT NULL DEFAULT 'pending',  -- pending/paid/refunded
@@ -43,6 +53,12 @@ CREATE TABLE IF NOT EXISTS orders (
   refunded_at     BIGINT       DEFAULT NULL,   -- 退款时间戳
   created_at      BIGINT       NOT NULL,
   UNIQUE KEY uk_order_id (order_id),
-  KEY idx_openid (openid),
-  KEY idx_content_ref (openid, content_ref)
+  KEY idx_user_id (user_id),
+  KEY idx_content_ref (user_id, content_ref)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- ============ 已有库迁移（openid -> user_id）============
+-- 若 user_benefits / orders 已存在且列为 openid，执行以下 ALTER（新库可忽略）：
+-- ALTER TABLE user_benefits CHANGE openid user_id VARCHAR(64) NOT NULL;
+-- ALTER TABLE orders CHANGE openid user_id VARCHAR(64) NOT NULL;
+-- （旧 openid 值可直接作为 user_id 沿用，无需改业务数据）

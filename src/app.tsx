@@ -7,7 +7,6 @@ import { Toaster } from '@/components/ui/toast';
 import { Preset } from './presets';
 import { initCloud, login } from '@/utils/cloud';
 import { Network } from '@/network';
-import { ensureJwt } from '@/utils/h5-auth';
 
 const App = ({ children }: PropsWithChildren) => {
   useEffect(() => {
@@ -20,8 +19,8 @@ const App = ({ children }: PropsWithChildren) => {
         Network.preloadContainerCloud();
       }
     } else if (env === Taro.ENV_TYPE.WEB) {
-      // H5 外部站：获取设备匿名 JWT（供后端 @Identity() 识别身份）
-      ensureJwt().catch(() => {});
+      // H5 外部站：身份由用户主动注册/登录，登录态从本地存储读取（network.ts 自动注入 Bearer）。
+      // 不再自动匿名登录，避免无意义的匿名账号。
     }
   }, []);
 

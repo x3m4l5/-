@@ -1,67 +1,86 @@
 import Taro from '@tarojs/taro'
 
 /**
- * H5 外部站身份工具（设备匿名令牌方案）
- * - 首次打开生成 deviceId（本地存储）
- * - 调 /api/auth/h5-login 换 JWT
- * - 之后所有后端请求带 Authorization: Bearer <JWT>
+ * H5 外部站身份工具（账号密码登录体系）
+ * - 注册：系统分配专属ID + 自设密码
+ * - 登录：专属ID + 密码
+ * - 之后所有后端请求带 Authorization: Bearer <JWT>（network.ts 自动注入）
  * 小程序端不依赖此文件（身份由云托管网关 X-WX-OPENID 注入）。
  */
-const DEVICE_ID_KEY = 'h5_device_id'
-const JWT_KEY = 'h5_jwt'
+const TOKEN_KEY = 'wy_token'
+const LOGIN_ID_KEY = 'wy_login_id'
 
-function getDeviceId(): string {
-  let id = Taro.getStorageSync(DEVICE_ID_KEY)
-  if (!id || id.length < 8) {
-    id = 'dev_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36)
-    Taro.setStorageSync(DEVICE_ID_KEY, id)
-  }
-  return id
-}
-
-let jwt: string = (() => {
+export function getToken(): string {
   try {
-    return Taro.getStorageSync(JWT_KEY) || ''
+    return Taro.getStorageSync(TOKEN_KEY) || ''
   } catch {
     return ''
   }
-})()
-
-export function getJwt(): string {
-  return jwt
 }
 
-/** 确保有可用 JWT：本地有就复用，没有就登录换取 */
-export async function ensureJwt(): Promise<string> {
-  if (jwt) return jwt
-  const deviceId = getDeviceId()
+export function getLoginId(): string {
   try {
-    const res = await Taro.request({
-      url: `${PROJECT_DOMAIN}/api/auth/h5-login`,
-      method: 'POST',
-      data: { deviceId },
-      header: { 'Content-Type': 'application/json' },
-    })
-    const data: any = res.data
-    if (data && data.code === 200 && data.data && data.data.token) {
-      jwt = data.data.token
-      Taro.setStorageSync(JWT_KEY, jwt)
-    }
-  } catch (e) {
-    console.warn('[h5-auth] login failed', e)
+    return Taro.getStorageSync(LOGIN_ID_KEY) || ''
+  } catch {
+    return ''
   }
-  return jwt
+}
+
+export function isLoggedIn(): boolean {
+  return !!getToken()
+}
+
+function setSession(token: string, loginId: string) {
+  try {
+    Taro.setStorageSync(TOKEN_KEY, token)
+    Taro.setStorageSync(LOGIN_ID_KEY, loginId)
+  } catch {
+    /* noop */
+  }
 }
 
 /** 返回请求头片段，供 network.ts 注入 */
 export function authHeader(): Record<string, string> {
-  return jwt ? { Authorization: `Bearer ${jwt}` } : {}
+  const t = getToken()
+  return t ? { Authorization: `Bearer ${t}` } : {}
 }
 
-export function clearJwt(): void {
-  jwt = ''
+/** 注册：系统生成专属ID，返回该ID（展示给用户保存） */
+export async function register(password: string, displayName?: string): Promise<{ loginId: string }> {
+  const res = await Taro.request({
+    url: `${PROJECT_DOMAIN}/api/auth/register`,
+    method: 'POST',
+    data: { password, displayName: displayName || null },
+    header: { 'Content-Type': 'application/json' },
+  })
+  const d: any = res.data
+  if (d?.code === 200 && d.data?.token) {
+    setSession(d.data.token, d.data.loginId)
+    return { loginId: d.data.loginId }
+  }
+  throw new Error(d?.msg || '注册失败')
+}
+
+/** 登录：专属ID + 密码 */
+export async function login(loginId: string, password: string): Promise<void> {
+  const res = await Taro.request({
+    url: `${PROJECT_DOMAIN}/api/auth/login`,
+    method: 'POST',
+    data: { loginId, password },
+    header: { 'Content-Type': 'application/json' },
+  })
+  const d: any = res.data
+  if (d?.code === 200 && d.data?.token) {
+    setSession(d.data.token, d.data.loginId)
+    return
+  }
+  throw new Error(d?.msg || '登录失败')
+}
+
+export function logout(): void {
   try {
-    Taro.removeStorageSync(JWT_KEY)
+    Taro.removeStorageSync(TOKEN_KEY)
+    Taro.removeStorageSync(LOGIN_ID_KEY)
   } catch {
     /* noop */
   }

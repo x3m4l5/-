@@ -1,50 +1,67 @@
-/**
- * JWT 工具：基于 Node 内置 crypto HMAC-SHA256 实现，不引入第三方依赖。
- * 仅用于 H5 外部站的身份令牌签发/校验（小程序端仍走 X-WX-OPENID）。
- */
 import * as crypto from 'crypto';
 
-const ALG = 'sha256';
+/**
+ * 极简 JWT（HS256），使用 Node 内置 crypto，零第三方依赖。
+ * 密钥取自环境变量 JWT_SECRET（云托管已配置）。
+ */
 
-function getSecret(): string {
-  return process.env.JWT_SECRET || 'dev-only-insecure-change-me';
+const SECRET = process.env.JWT_SECRET;
+
+function b64url(input: Buffer | string): string {
+  return Buffer.from(input)
+    .toString('base64')
+    .replace(/=/g, '')
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_');
+}
+
+function b64urlDecode(input: string): Buffer {
+  const pad = input.length % 4 === 0 ? '' : '='.repeat(4 - (input.length % 4));
+  return Buffer.from(input.replace(/-/g, '+').replace(/_/g, '/') + pad, 'base64');
 }
 
 export interface JwtPayload {
-  sub: string; // 用户标识（H5 为 deviceId）
-  typ?: string; // 'h5'
+  sub: string; // 用户内部 id
+  loginId: string; // 专属ID
+  isAdmin?: boolean;
   iat?: number;
   exp?: number;
 }
 
-function b64url(obj: unknown): string {
-  return Buffer.from(JSON.stringify(obj), 'utf8').toString('base64url');
-}
-
-/** 签发 JWT，expiresInSec 秒后过期 */
-export function signJwt(payload: Omit<JwtPayload, 'iat' | 'exp'>, expiresInSec: number): string {
+export function signJwt(payload: JwtPayload, expiresInSeconds = 60 * 60 * 24 * 30): string {
+  if (!SECRET) throw new Error('JWT_SECRET not configured');
   const header = { alg: 'HS256', typ: 'JWT' };
   const now = Math.floor(Date.now() / 1000);
-  const body: JwtPayload = { ...payload, iat: now, exp: now + expiresInSec };
-  const data = `${b64url(header)}.${b64url(body)}`;
-  const sig = crypto.createHmac(ALG, getSecret()).update(data).digest('base64url');
+  const body = { ...payload, iat: now, exp: now + expiresInSeconds };
+  const data = `${b64url(JSON.stringify(header))}.${b64url(JSON.stringify(body))}`;
+  const sig = crypto
+    .createHmac('sha256', SECRET)
+    .update(data)
+    .digest('base64')
+    .replace(/=/g, '')
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_');
   return `${data}.${sig}`;
 }
 
-/** 校验 JWT，失败抛错；成功返回 payload */
-export function verifyJwt(token: string): JwtPayload {
+export function verifyJwt(token: string): JwtPayload | null {
+  if (!SECRET) return null;
   const parts = token.split('.');
-  if (parts.length !== 3) throw new Error('malformed token');
-  const [h, b, sig] = parts;
-  const expected = crypto.createHmac(ALG, getSecret()).update(`${h}.${b}`).digest('base64url');
-  const a = Buffer.from(sig);
-  const c = Buffer.from(expected);
-  if (a.length !== c.length || !crypto.timingSafeEqual(a, c)) {
-    throw new Error('bad signature');
+  if (parts.length !== 3) return null;
+  const [h, p, s] = parts;
+  const expected = crypto
+    .createHmac('sha256', SECRET)
+    .update(`${h}.${p}`)
+    .digest('base64')
+    .replace(/=/g, '')
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_');
+  if (expected !== s) return null;
+  try {
+    const body = JSON.parse(b64urlDecode(p).toString('utf-8'));
+    if (body.exp && body.exp < Math.floor(Date.now() / 1000)) return null;
+    return body as JwtPayload;
+  } catch {
+    return null;
   }
-  const payload = JSON.parse(Buffer.from(b, 'base64url').toString('utf8')) as JwtPayload;
-  if (payload.exp && payload.exp < Math.floor(Date.now() / 1000)) {
-    throw new Error('token expired');
-  }
-  return payload;
 }

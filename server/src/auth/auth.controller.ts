@@ -1,31 +1,46 @@
-import { Controller, Post, Body, HttpCode, HttpStatus, Logger } from '@nestjs/common';
-import { signJwt } from './jwt.util';
+import { Controller, Post, Body, UnauthorizedException } from '@nestjs/common';
+import { AuthService } from './auth.service';
+import { Identity } from './identity.decorator';
 
-/**
- * H5 外部站登录：用 deviceId 换取 JWT。
- * 说明：MVP 用设备匿名令牌（零新平台注册、任意浏览器可用）。
- * 后续可改成微信开放平台 OAuth / 手机号，只改这里，控制器不动（已用 @Identity 抽象）。
- */
 @Controller('auth')
 export class AuthController {
-  private readonly logger = new Logger(AuthController.name);
+  constructor(private readonly authService: AuthService) {}
 
-  @Post('h5-login')
-  @HttpCode(HttpStatus.OK)
-  async h5Login(@Body() body: { deviceId?: string }) {
-    const deviceId = body?.deviceId;
-    if (!deviceId || deviceId.length < 8) {
-      return { code: 400, msg: 'deviceId required (>=8 chars)', data: null };
-    }
+  /**
+   * 注册：系统分配专属ID
+   * POST /api/auth/register
+   * body: { password: string, displayName?: string }
+   */
+  @Post('register')
+  async register(@Body() body: { password?: string; displayName?: string }) {
+    const { loginId, token } = await this.authService.register(
+      body.password || '',
+      body.displayName || null
+    );
+    return { code: 200, msg: 'success', data: { loginId, token } };
+  }
 
-    // 7 天有效期
-    const token = signJwt({ sub: deviceId, typ: 'h5' }, 60 * 60 * 24 * 7);
-    this.logger.log(`[Auth] h5-login issued token for device=${deviceId.slice(0, 6)}***`);
+  /**
+   * 登录：专属ID + 密码
+   * POST /api/auth/login
+   * body: { loginId: string, password: string }
+   */
+  @Post('login')
+  async login(@Body() body: { loginId?: string; password?: string }) {
+    const { loginId, token } = await this.authService.login(
+      body.loginId || '',
+      body.password || ''
+    );
+    return { code: 200, msg: 'success', data: { loginId, token } };
+  }
 
-    return {
-      code: 200,
-      msg: 'success',
-      data: { token },
-    };
+  /**
+   * 获取当前登录信息
+   * POST /api/auth/me  (需 Authorization: Bearer <token>)
+   */
+  @Post('me')
+  async me(@Identity() userId: string) {
+    if (!userId) throw new UnauthorizedException('未登录');
+    return { code: 200, msg: 'success', data: { userId } };
   }
 }
