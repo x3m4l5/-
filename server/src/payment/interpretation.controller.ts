@@ -21,19 +21,22 @@ export class InterpretationController {
   @Post('interpretation/consume')
   async consumeInterpretation(
     @Identity() userId: string,
-    @Body() body: { birthday: string }
+    @Body() body: { birthday?: string; code?: string; isInternal?: boolean }
   ) {
     if (!userId) {
       return { code: 401, msg: '未登录', data: null };
     }
 
-    const { birthday } = body;
-    if (!birthday || !/^\d{4}-\d{1,2}-\d{1,2}$/.test(birthday)) {
-      return { code: 400, msg: 'birthday format invalid, expected YYYY-M-D', data: null };
-    }
+    const { birthday, code: bodyCode, isInternal } = body;
+    const isInternalView = isInternal === true;
 
-    try {
-      // 1. 后端根据 birthday 计算联合码（防前端造假）
+    let code: string;
+    if (bodyCode) {
+      code = bodyCode;
+    } else {
+      if (!birthday || !/^\d{4}-\d{1,2}-\d{1,2}$/.test(birthday)) {
+        return { code: 400, msg: 'birthday format invalid or code required, expected YYYY-M-D or code', data: null };
+      }
       const [yearStr, monthStr, dayStr] = birthday.split('-');
       const year = parseInt(yearStr, 10);
       const month = parseInt(monthStr, 10);
@@ -41,7 +44,11 @@ export class InterpretationController {
 
       const calcResult = calculateLifeCode(year, month, day);
       const { E, F, G } = calcResult;
-      const code = `${E}${F}${G}`;
+      code = `${E}${F}${G}`;
+    }
+
+    try {
+      // 1. 后端根据 birthday/code 计算联合码（防前端造假）
 
       this.logger.log(`[Consume] user_id=${userId}, birthday=${birthday}, code=${code}`);
 
@@ -50,8 +57,8 @@ export class InterpretationController {
       const isMember = benefits.isActive;
       const singleRemain = benefits.singleRemain;
 
-      // 3. 判断是否有权限
-      if (!isMember && singleRemain <= 0) {
+      // 3. 判断是否有权限（内部视图免额度）
+      if (!isInternalView && !isMember && singleRemain <= 0) {
         return { code: 402, msg: '无解读额度，请先购买', data: null };
       }
 
@@ -61,8 +68,8 @@ export class InterpretationController {
         return { code: 404, msg: '知识库未找到该联合码内容', data: null };
       }
 
-      // 5. 如果非会员，扣减额度
-      if (!isMember) {
+      // 5. 如果非会员且非内部视图，扣减额度
+      if (!isInternalView && !isMember) {
         const consumed = await benefitsRepo.consumeSingle(userId);
         if (!consumed) {
           return { code: 402, msg: '额度扣减失败，请重试', data: null };

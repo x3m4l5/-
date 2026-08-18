@@ -176,7 +176,28 @@ export default function Index() {
   const [quota, setQuota] = useState(0)
   const [isMember, setIsMember] = useState(false)
   const [isInternal, setIsInternal] = useState(() => Taro.getStorageSync('isInternal') || false) // 内部模式（通过关于页隐藏入口触发）
+  const [paidFullText, setPaidFullText] = useState('') // 内部视图/会员：付费完整解读全文（后端接口返回，生产 H5 本地 safe 包无 fullText）
   const [eduUnlocked, setEduUnlocked] = useState(false) // 教育方案是否已解锁
+
+  // 内部视图/会员：异步拉取付费完整解读全文（生产 H5 本地 safe 包只有 preview 无 fullText）
+  useEffect(() => {
+    let cancelled = false
+    if ((isInternal || isMember) && result) {
+      const efg = `${result.E}${result.F}${result.G}`
+      Network.containerRequest({
+        url: '/api/payment/interpretation/consume',
+        method: 'POST',
+        data: { code: efg, isInternal: !!Taro.getStorageSync('isInternal') }
+      }).then((res: any) => {
+        if (!cancelled && res?.data?.code === 200) {
+          setPaidFullText(res.data.data?.fullText || '')
+        }
+      }).catch(() => { /* ignore */ })
+    } else {
+      setPaidFullText('')
+    }
+    return () => { cancelled = true }
+  }, [isInternal, isMember, result])
 
   // 宫格导航
   const [gridMode, setGridMode] = useState<GridMode>('grid')
@@ -1136,9 +1157,9 @@ export default function Index() {
                 <Text className='block text-center text-sm text-[#8B7355] mb-4'>
                   主性格联合码：{efgCode}
                 </Text>
-                {paidKnowledgeText ? renderResultCard('付费完整解读', (
+                {(paidFullText || paidKnowledgeText) ? renderResultCard('付费完整解读', (
                   <Text className='block text-sm text-[#666666] leading-relaxed whitespace-pre-wrap'>
-                    {paidKnowledgeText}
+                    {paidFullText || paidKnowledgeText}
                   </Text>
                 )) : eduInterpretation?.monthlyPlan && eduInterpretation.monthlyPlan.length > 0 && renderResultCard('月度落地计划', (
                   <View>

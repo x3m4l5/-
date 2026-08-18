@@ -115,6 +115,17 @@ export default function HistoryDetailPage() {
     if (record?.result) {
       const { E = 0, F = 0, G = 0 } = record.result
       const efgCode = `${E}${F}${G}`
+      // 内部视图：本地 safe 包无 fullText，走后端接口（免额度）获取全文
+      if (isInternal) {
+        Network.containerRequest({
+          url: '/api/payment/interpretation/consume',
+          method: 'POST',
+          data: { code: efgCode, isInternal: true }
+        }).then((res: any) => {
+          if (res?.data?.code === 200) setFullText(res.data.data?.fullText || '')
+        }).catch(() => { /* ignore */ })
+        return
+      }
       const paid = getPaidKnowledge(efgCode)
       if (paid?.fullText) {
         updateRecordById(record.id, { fullText: paid.fullText, isPaid: true })
@@ -382,8 +393,8 @@ export default function HistoryDetailPage() {
               </Card>
             )}
 
-            {/* 解锁后展示完整方案 */}
-            {paidUnlocked && (
+            {/* 解锁后展示完整方案（内部视图直接解锁） */}
+            {(paidUnlocked || isInternal) && (
               <Card className="shadow-sm mb-4" style={{ borderRadius: '16px', boxShadow: '0 2px 12px rgba(0,0,0,0.06)' }}>
                 <CardContent className="p-5">
                   <Text className="block text-lg font-bold text-[#8B7355] mb-3">完整方案解读</Text>
