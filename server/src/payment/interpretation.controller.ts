@@ -1,3 +1,4 @@
+import * as crypto from 'crypto'
 import { Controller, Post, Body, Logger } from '@nestjs/common';
 import { PaymentService } from './payment.service';
 import { getConfig } from './config.repository';
@@ -5,6 +6,40 @@ import * as benefitsRepo from './benefits.repository';
 import { getPaidKnowledgeByCode } from './knowledge.service';
 import { calculateLifeCode } from './numerology.service';
 import { Identity } from '../auth/identity.decorator';
+
+// ============ 内部视图令牌（防抓包伪造 isInternal 绕过付费墙）============
+function getInternalSecret(): string {
+  return process.env.JWT_SECRET || 'dev-internal-secret'
+}
+
+function signInternalToken(userId: string): string {
+  const secret = getInternalSecret()
+  const payload = Buffer.from(JSON.stringify({ sub: userId || 'internal', exp: Date.now() + 2 * 3600 * 1000 })).toString('base64url')
+  const sig = crypto.createHmac('sha256', secret).update(payload).digest('base64url')
+  return `${payload}.${sig}`
+}
+
+function verifyInternalToken(token?: string): boolean {
+  if (!token || typeof token !== 'string') return false
+  const secret = getInternalSecret()
+  const parts = token.split('.')
+  if (parts.length !== 2) return false
+  const [payload, sig] = parts
+  const expected = crypto.createHmac('sha256', secret).update(payload).digest('base64url')
+  if (expected !== sig) return false
+  try {
+    const data = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'))
+    if (typeof data.exp === 'number' && Date.now() > data.exp) return false
+  } catch {
+    return false
+  }
+  return true
+}
+
+// 非生产环境兼容旧的布尔内部视图标记（dev/测试无需签名 token）
+function isDevInternalFallback(isInternal?: boolean): boolean {
+  return process.env.NODE_ENV !== 'production' && isInternal === true
+}
 
 @Controller()
 export class InterpretationController {
@@ -15,20 +50,20 @@ export class InterpretationController {
   /**
    * 消耗解读次数，获取付费全文
    * POST /api/interpretation/consume
-   * body: { birthday: string } - 格式: "1981-05-18"
+   * body: { birthday?: string; code?: string; isInternal?: boolean; internalToken?: string }
    * 身份：H5 外部站由 Authorization: Bearer <token> 注入（@Identity）→ user_id
    */
   @Post('interpretation/consume')
   async consumeInterpretation(
     @Identity() userId: string,
-    @Body() body: { birthday?: string; code?: string; isInternal?: boolean }
+    @Body() body: { birthday?: string; code?: string; isInternal?: boolean; internalToken?: string }
   ) {
     if (!userId) {
       return { code: 401, msg: '未登录', data: null };
     }
 
-    const { birthday, code: bodyCode, isInternal } = body;
-    const isInternalView = isInternal === true;
+    const { birthday, code: bodyCode, isInternal, internalToken } = body;
+    const isInternalView = verifyInternalToken(internalToken) || isDevInternalFallback(isInternal);
 
     let code: string;
     if (bodyCode) {
@@ -57,7 +92,7 @@ export class InterpretationController {
       const isMember = benefits.isActive;
       const singleRemain = benefits.singleRemain;
 
-      // 3. 判断是否有权限（内部视图免额度）
+      // 3. 判断是否有权限（内部视图免额度，需有效 internalToken；生产强制验签）
       if (!isInternalView && !isMember && singleRemain <= 0) {
         return { code: 402, msg: '无解读额度，请先购买', data: null };
       }
@@ -103,9 +138,10 @@ export class InternalController {
    * POST /api/internal/verify
    * body: { pwd: string }
    * 密码存储在 MySQL config 表，用户可在控制台修改，无需重新部署
+   * 成功后签发 internalToken（生产环境 consume 凭此免额度，防伪造）
    */
   @Post('verify')
-  async verifyInternal(@Body() body: { pwd: string }) {
+  async verifyInternal(@Identity() userId: string, @Body() body: { pwd: string }) {
     const { pwd } = body;
     if (!pwd) {
       return { code: 400, msg: 'pwd is required', data: { ok: false, type: null } };
@@ -119,7 +155,7 @@ export class InternalController {
         return { code: 200, msg: 'success', data: { ok: true, type: 'test_member' } };
       }
       if (pwd === internalPwd) {
-        return { code: 200, msg: 'success', data: { ok: true, type: 'internal' } };
+        return { code: 200, msg: 'success', data: { ok: true, type: 'internal', internalToken: signInternalToken(userId) } };
       }
       return { code: 200, msg: 'success', data: { ok: false, type: null } };
     } catch (error) {
@@ -132,7 +168,7 @@ export class InternalController {
         return { code: 200, msg: 'success', data: { ok: true, type: 'test_member' } };
       }
       if (pwd === hardcodedInternalPwd) {
-        return { code: 200, msg: 'success', data: { ok: true, type: 'internal' } };
+        return { code: 200, msg: 'success', data: { ok: true, type: 'internal', internalToken: signInternalToken(userId) } };
       }
       return { code: 200, msg: 'success', data: { ok: false, type: null } };
     }

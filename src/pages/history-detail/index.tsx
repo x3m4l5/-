@@ -120,7 +120,7 @@ export default function HistoryDetailPage() {
         Network.containerRequest({
           url: '/api/interpretation/consume',
           method: 'POST',
-          data: { code: efgCode, isInternal: true }
+          data: { code: efgCode, internalToken: Taro.getStorageSync('internalToken') || undefined, isInternal: !!Taro.getStorageSync('isInternal') }
         }).then((res: any) => {
           if (res?.data?.code === 200) setFullText(res.data.data?.fullText || '')
         }).catch(() => { /* ignore */ })

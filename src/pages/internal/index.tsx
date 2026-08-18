@@ -19,6 +19,7 @@ export default function InternalPage() {
 
   const handleExit = () => {
     Taro.removeStorageSync('isInternal')
+    Taro.removeStorageSync('internalToken')
     setIsInternalNow(false)
     Taro.showToast({ title: '已退出内部视图', icon: 'success', duration: 1500 })
     eventCenter.trigger('internalStatusChanged')
@@ -61,6 +62,7 @@ export default function InternalPage() {
           eventCenter.trigger('testMemberActivated')
         } else if (type === 'internal') {
           Taro.setStorageSync('isInternal', true)
+          Taro.setStorageSync('internalToken', res.data.data?.internalToken || '')
           setIsInternalNow(true)
           Taro.showToast({ title: '已切换内部视图', icon: 'success', duration: 1500 })
         }

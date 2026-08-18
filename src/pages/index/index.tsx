@@ -187,7 +187,7 @@ export default function Index() {
       Network.containerRequest({
         url: '/api/interpretation/consume',
         method: 'POST',
-        data: { code: efg, isInternal: !!Taro.getStorageSync('isInternal') }
+        data: { code: efg, internalToken: Taro.getStorageSync('internalToken') || undefined, isInternal: !!Taro.getStorageSync('isInternal') }
       }).then((res: any) => {
         if (!cancelled && res?.data?.code === 200) {
           setPaidFullText(res.data.data?.fullText || '')
