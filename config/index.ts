@@ -103,6 +103,8 @@ export default defineConfig<'vite'>(async (merge, _env) => {
           '',
       ),
       TARO_ENV: JSON.stringify(process.env.TARO_ENV),
+      // 小程序构建隐藏支付功能：weapp=false（不渲染任何支付 UI），h5=true（保留 H5 外站支付）
+      BUILD_MINI_PAY: JSON.stringify(process.env.TARO_ENV === 'weapp' ? false : true),
     },
     copy: {
       patterns: [],

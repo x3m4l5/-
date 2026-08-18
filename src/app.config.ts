@@ -5,7 +5,10 @@ export default defineAppConfig({
     'pages/index/index',
     'pages/history/index',
     'pages/history-detail/index',
-    'pages/payment/index',
+    // 小程序构建不注册支付页（付费功能迁至 H5 外站 dongguanwenying.cn）
+    ...(process.env.TARO_ENV !== 'weapp'
+      ? ['pages/payment/index']
+      : []),
     'pages/terms/index',
     'pages/privacy/index',
     'pages/profile/index',

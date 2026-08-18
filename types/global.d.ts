@@ -2,6 +2,7 @@
 
 declare const PROJECT_DOMAIN: string | undefined;
 declare const TARO_ENV: "weapp" | "h5" | undefined;
+declare const BUILD_MINI_PAY: boolean;
 
 // 开发/测试常量（由 config/dev.ts 和 config/prod.ts 的 defineConstants 注入）
 declare const DEV_INTERNAL_PWD: string;

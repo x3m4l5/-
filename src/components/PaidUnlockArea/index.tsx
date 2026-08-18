@@ -405,6 +405,9 @@ export default function PaidUnlockArea({ contentRef, onPaid, isInternal = false 
     }
   }
 
+  // 小程序构建：彻底隐藏支付功能（BUILD_MINI_PAY 编译期常量，weapp=false → 不渲染任何支付 UI）
+  if (!BUILD_MINI_PAY) return null
+
   // 已付费状态：显示完整方案（可见性分层）
   if (isPaid) {
     const sections = parsePaidContent(paidContent)

@@ -203,6 +203,9 @@ export default function PaymentPage() {
     }
   }
 
+  // 小程序构建：彻底隐藏支付页面（BUILD_MINI_PAY 编译期常量，weapp=false → 整个页面不渲染）
+  if (!BUILD_MINI_PAY) return null
+
   return (
     <View className='payment-page'>
       {/* 页面标题 */}

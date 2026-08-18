@@ -305,7 +305,7 @@ export default function Index() {
       console.error('查询权益失败', e)
     }
     }
-    if (!isMember && quota <= 0) {
+    if (BUILD_MINI_PAY && !isMember && quota <= 0) {
       Taro.showModal({
         title: '余额不足',
         content: '当前无解读次数，是否购买？',
@@ -1105,7 +1105,7 @@ export default function Index() {
             ))}
 
             {/* 付费解锁区域 - 完整方案解读（仅非会员且未解锁时显示） */}
-            {!isInternal && !eduUnlocked && !isMember && quota <= 0 && (
+            {BUILD_MINI_PAY && !isInternal && !eduUnlocked && !isMember && quota <= 0 && (
               <View className='rounded-2xl p-6 mb-4' style={{ backgroundColor: '#FFF8E7', border: '1px solid #E8D5B5' }}>
                 <Text className='block text-center text-lg font-bold text-[#8B7355] mb-2'>解锁完整成长方案</Text>
                 <Text className='block text-center text-sm text-[#666666] mb-4'>

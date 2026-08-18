@@ -255,7 +255,8 @@ export default function ProfilePage() {
         )}
       </View>
 
-      {/* 开通会员按钮 */}
+      {/* 小程序构建：隐藏开通会员入口（BUILD_MINI_PAY 编译期常量，weapp=false 不渲染） */}
+      {BUILD_MINI_PAY && (
       <View className='px-5 mt-4'>
         <View
           className={`flex items-center justify-between px-5 py-4 rounded-2xl ${isTestMember ? 'opacity-50' : 'active:opacity-80'}`}
@@ -284,6 +285,7 @@ export default function ProfilePage() {
           </View>
         </View>
       </View>
+      )}
 
       {/* 功能列表 */}
       <View className='px-5 mt-4'>
