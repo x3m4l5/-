@@ -118,7 +118,7 @@ export default function HistoryDetailPage() {
       // 内部视图：本地 safe 包无 fullText，走后端接口（免额度）获取全文
       if (isInternal) {
         Network.containerRequest({
-          url: '/api/payment/interpretation/consume',
+          url: '/api/interpretation/consume',
           method: 'POST',
           data: { code: efgCode, isInternal: true }
         }).then((res: any) => {

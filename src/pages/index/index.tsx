@@ -185,7 +185,7 @@ export default function Index() {
     if ((isInternal || isMember) && result) {
       const efg = `${result.E}${result.F}${result.G}`
       Network.containerRequest({
-        url: '/api/payment/interpretation/consume',
+        url: '/api/interpretation/consume',
         method: 'POST',
         data: { code: efg, isInternal: !!Taro.getStorageSync('isInternal') }
       }).then((res: any) => {
